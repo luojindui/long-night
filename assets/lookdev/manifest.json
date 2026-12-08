@@ -13,7 +13,17 @@
     48
   ],
   "characterBodyWidth": 32,
-  "palette": "Sweetie16（16 色硬限制）",
+  "palette": {
+    "base": "Sweetie16 + ENV 环境扩展色",
+    "policy": "基础色板定义色相骨架，允许在骨架内生成受控衍生色（边缘光/材质插值/光晕衰减）",
+    "measured": {
+      "character": 42,
+      "enemy": 34,
+      "fire": 324,
+      "background": 157
+    },
+    "not": "严格 16 色"
+  },
   "groundY": 300,
   "actions": {
     "idle": 6,

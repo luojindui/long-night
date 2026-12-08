@@ -1,0 +1,61 @@
+{
+  "nineSlice": {
+    "button": {
+      "file": "btn_normal.png",
+      "size": [
+        88,
+        28
+      ],
+      "corner": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "panel": {
+      "file": "panel.png",
+      "size": [
+        64,
+        64
+      ],
+      "corner": [
+        8,
+        8,
+        8,
+        8
+      ]
+    }
+  },
+  "states": {
+    "normal": "btn_normal.png",
+    "hover": "btn_hover.png",
+    "pressed": "btn_pressed.png"
+  },
+  "bars": {
+    "wood": [
+      120,
+      12
+    ],
+    "warmth": [
+      120,
+      12
+    ],
+    "lamp": [
+      120,
+      12
+    ]
+  },
+  "upgradeIcons": [
+    "icon_up_wood.png",
+    "icon_up_wall.png",
+    "icon_up_beacon.png",
+    "icon_up_store.png",
+    "icon_up_ember.png"
+  ],
+  "currencyIcons": [
+    "icon_warmth.png",
+    "icon_wood.png",
+    "icon_gold.png"
+  ]
+}

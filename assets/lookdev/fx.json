@@ -1,0 +1,54 @@
+{
+  "blend": "additive",
+  "effects": {
+    "slash": {
+      "file": "fx_slash.png",
+      "frames": 5,
+      "size": [
+        320,
+        64
+      ],
+      "cell": [
+        64,
+        64
+      ]
+    },
+    "hit": {
+      "file": "fx_hit.png",
+      "frames": 4,
+      "size": [
+        128,
+        32
+      ],
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "crit": {
+      "file": "fx_crit.png",
+      "frames": 6,
+      "size": [
+        288,
+        48
+      ],
+      "cell": [
+        48,
+        48
+      ]
+    },
+    "burst": {
+      "file": "fx_burst.png",
+      "frames": 8,
+      "size": [
+        384,
+        48
+      ],
+      "cell": [
+        48,
+        48
+      ]
+    }
+  },
+  "totalFrames": 23
+}

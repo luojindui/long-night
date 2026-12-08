@@ -1,0 +1,209 @@
+{
+  "frameWidth": 48,
+  "frameHeight": 48,
+  "facing": "right",
+  "feetY": 45,
+  "classes": {
+    "guard": {
+      "idle": {
+        "file": "char_guard_idle.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "run": {
+        "file": "char_guard_run.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "attack": {
+        "file": "char_guard_attack.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "skill": {
+        "file": "char_guard_skill.png",
+        "frames": 8,
+        "size": [
+          384,
+          48
+        ]
+      },
+      "hurt": {
+        "file": "char_guard_hurt.png",
+        "frames": 3,
+        "size": [
+          144,
+          48
+        ]
+      },
+      "death": {
+        "file": "char_guard_death.png",
+        "frames": 8,
+        "size": [
+          384,
+          48
+        ]
+      }
+    },
+    "lantern": {
+      "idle": {
+        "file": "char_lantern_idle.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "run": {
+        "file": "char_lantern_run.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "attack": {
+        "file": "char_lantern_attack.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "skill": {
+        "file": "char_lantern_skill.png",
+        "frames": 8,
+        "size": [
+          384,
+          48
+        ]
+      },
+      "hurt": {
+        "file": "char_lantern_hurt.png",
+        "frames": 3,
+        "size": [
+          144,
+          48
+        ]
+      },
+      "death": {
+        "file": "char_lantern_death.png",
+        "frames": 8,
+        "size": [
+          384,
+          48
+        ]
+      }
+    },
+    "blade": {
+      "idle": {
+        "file": "char_blade_idle.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "run": {
+        "file": "char_blade_run.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "attack": {
+        "file": "char_blade_attack.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "skill": {
+        "file": "char_blade_skill.png",
+        "frames": 8,
+        "size": [
+          384,
+          48
+        ]
+      },
+      "hurt": {
+        "file": "char_blade_hurt.png",
+        "frames": 3,
+        "size": [
+          144,
+          48
+        ]
+      },
+      "death": {
+        "file": "char_blade_death.png",
+        "frames": 8,
+        "size": [
+          384,
+          48
+        ]
+      }
+    },
+    "spark": {
+      "idle": {
+        "file": "char_spark_idle.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "run": {
+        "file": "char_spark_run.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "attack": {
+        "file": "char_spark_attack.png",
+        "frames": 6,
+        "size": [
+          288,
+          48
+        ]
+      },
+      "skill": {
+        "file": "char_spark_skill.png",
+        "frames": 8,
+        "size": [
+          384,
+          48
+        ]
+      },
+      "hurt": {
+        "file": "char_spark_hurt.png",
+        "frames": 3,
+        "size": [
+          144,
+          48
+        ]
+      },
+      "death": {
+        "file": "char_spark_death.png",
+        "frames": 8,
+        "size": [
+          384,
+          48
+        ]
+      }
+    }
+  },
+  "totalFrames": 148
+}

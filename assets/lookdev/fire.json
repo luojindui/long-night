@@ -1,0 +1,48 @@
+{
+  "frameWidth": 48,
+  "frameHeight": 64,
+  "frames": 12,
+  "baseY": 54,
+  "levels": {
+    "1": {
+      "file": "fire_lv1.png",
+      "size": [
+        576,
+        64
+      ],
+      "frames": 12,
+      "flameRadius": 5.2,
+      "flameHeight": 19
+    },
+    "2": {
+      "file": "fire_lv2.png",
+      "size": [
+        576,
+        64
+      ],
+      "frames": 12,
+      "flameRadius": 6.6,
+      "flameHeight": 27
+    },
+    "3": {
+      "file": "fire_lv3.png",
+      "size": [
+        576,
+        64
+      ],
+      "frames": 12,
+      "flameRadius": 8.2,
+      "flameHeight": 36
+    },
+    "4": {
+      "file": "fire_lv4.png",
+      "size": [
+        576,
+        64
+      ],
+      "frames": 12,
+      "flameRadius": 9.8,
+      "flameHeight": 45
+    }
+  }
+}

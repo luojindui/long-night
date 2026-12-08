@@ -1,0 +1,38 @@
+{
+  "zone": "林缘",
+  "groundY": 300,
+  "layers": {
+    "far": {
+      "file": "bg_far.png",
+      "size": [
+        640,
+        360
+      ],
+      "parallax": 0.1
+    },
+    "mid": {
+      "file": "bg_mid.png",
+      "size": [
+        1280,
+        360
+      ],
+      "parallax": 0.35
+    },
+    "near": {
+      "file": "bg_near.png",
+      "size": [
+        1280,
+        360
+      ],
+      "parallax": 1.0
+    },
+    "fore": {
+      "file": "bg_fore.png",
+      "size": [
+        1280,
+        360
+      ],
+      "parallax": 1.25
+    }
+  }
+}

@@ -1,0 +1,758 @@
+{
+  "project": "长夜 Long Night",
+  "kind": "look-dev + 可跑原型 v0.4",
+  "date": "2026-12-08",
+  "engine": "Phaser 3 / PixiJS",
+  "internalResolution": [
+    640,
+    360
+  ],
+  "tileSize": 32,
+  "characterFrame": [
+    48,
+    48
+  ],
+  "characterBodyWidth": 32,
+  "palette": "Sweetie16（16 色硬限制）",
+  "groundY": 300,
+  "actions": {
+    "idle": 6,
+    "run": 6,
+    "attack": 6,
+    "skill": 8,
+    "hurt": 3,
+    "death": 8
+  },
+  "rig": {
+    "note": "两骨骼 IK：腿和手臂由末端位置反解关节；武器锚定在手上；膝盖朝前，腿长 8.8+8.8 保证自然微屈",
+    "spriteGlow": false,
+    "reason": "光晕不烘焙进精灵（会在画布边缘被裁出硬边），由引擎加色混合"
+  },
+  "lightingModel": {
+    "rule": "距离只改色温，不改亮度；无光区域单独压暗",
+    "zones": {
+      "1": {
+        "name": "林缘",
+        "tint": "#2A2418",
+        "coldness": 0.14,
+        "shadowDark": 0.0,
+        "lightRadiusTiles": 12
+      },
+      "2": {
+        "name": "枯林",
+        "tint": "#241A14",
+        "coldness": 0.42,
+        "shadowDark": 0.08,
+        "lightRadiusTiles": 9
+      },
+      "3": {
+        "name": "古战场",
+        "tint": "#1F1620",
+        "coldness": 0.62,
+        "shadowDark": 0.16,
+        "lightRadiusTiles": 7
+      },
+      "4": {
+        "name": "深渊边缘",
+        "tint": "#141826",
+        "coldness": 0.8,
+        "shadowDark": 0.24,
+        "lightRadiusTiles": 5
+      },
+      "5": {
+        "name": "无光之野",
+        "tint": "#0C0D14",
+        "coldness": 0.94,
+        "shadowDark": 0.32,
+        "lightRadiusTiles": 3
+      }
+    },
+    "lanternRadiusTiles": 5
+  },
+  "stats": {
+    "characterFrames": 148,
+    "fireFrames": 48,
+    "enemyFrames": 88,
+    "fxFrames": 23,
+    "totalFrames": 307
+  },
+  "groups": {
+    "hero": [
+      "look_scene_zone1.png"
+    ],
+    "lighting": [
+      "look_lighting_strip.png"
+    ],
+    "kit": [
+      "look_kit.png",
+      "look_fire_frames.png"
+    ],
+    "animated": [
+      "look_battle.gif",
+      "look_actions.gif",
+      "look_actions_attack.gif"
+    ],
+    "fire": [
+      "fire_lv1.png",
+      "fire_lv2.png",
+      "fire_lv3.png",
+      "fire_lv4.png"
+    ],
+    "background": [
+      "bg_far.png",
+      "bg_mid.png",
+      "bg_near.png",
+      "bg_fore.png"
+    ],
+    "ui": [
+      "btn_normal.png",
+      "btn_hover.png",
+      "btn_pressed.png",
+      "panel.png",
+      "panel_accent.png"
+    ],
+    "icons": [
+      "icon_up_wood.png",
+      "icon_up_wall.png",
+      "icon_up_beacon.png",
+      "icon_up_store.png",
+      "icon_up_ember.png",
+      "icon_warmth.png",
+      "icon_wood.png",
+      "icon_gold.png"
+    ],
+    "qa": [
+      "look_knee_fix.png"
+    ],
+    "enemies": [
+      "enemy_ash_rat_attack.png",
+      "enemy_ash_rat_death.png",
+      "enemy_ash_rat_idle.png",
+      "enemy_ash_rat_move.png",
+      "enemy_ember_hound_attack.png",
+      "enemy_ember_hound_death.png",
+      "enemy_ember_hound_idle.png",
+      "enemy_ember_hound_move.png",
+      "enemy_tree_shade_attack.png",
+      "enemy_tree_shade_death.png",
+      "enemy_tree_shade_idle.png",
+      "enemy_tree_shade_move.png",
+      "enemy_twig_walker_attack.png",
+      "enemy_twig_walker_death.png",
+      "enemy_twig_walker_idle.png",
+      "enemy_twig_walker_move.png"
+    ],
+    "fx": [
+      "fx_burst.png",
+      "fx_crit.png",
+      "fx_hit.png",
+      "fx_slash.png"
+    ],
+    "playable": [
+      "demo_battle.html"
+    ]
+  },
+  "metadataFiles": [
+    "fire.json",
+    "bg.json",
+    "char.json",
+    "ui.json"
+  ],
+  "files": [
+    {
+      "file": "bar_fill_lamp.png",
+      "w": 116,
+      "h": 8,
+      "mode": "RGBA",
+      "bytes": 139
+    },
+    {
+      "file": "bar_fill_warmth.png",
+      "w": 116,
+      "h": 8,
+      "mode": "RGBA",
+      "bytes": 141
+    },
+    {
+      "file": "bar_fill_wood.png",
+      "w": 116,
+      "h": 8,
+      "mode": "RGBA",
+      "bytes": 147
+    },
+    {
+      "file": "bar_frame_lamp.png",
+      "w": 120,
+      "h": 12,
+      "mode": "RGBA",
+      "bytes": 198
+    },
+    {
+      "file": "bar_frame_warmth.png",
+      "w": 120,
+      "h": 12,
+      "mode": "RGBA",
+      "bytes": 198
+    },
+    {
+      "file": "bar_frame_wood.png",
+      "w": 120,
+      "h": 12,
+      "mode": "RGBA",
+      "bytes": 198
+    },
+    {
+      "file": "bg_far.png",
+      "w": 640,
+      "h": 360,
+      "mode": "RGBA",
+      "bytes": 12695
+    },
+    {
+      "file": "bg_fore.png",
+      "w": 1280,
+      "h": 360,
+      "mode": "RGBA",
+      "bytes": 4840
+    },
+    {
+      "file": "bg_mid.png",
+      "w": 1280,
+      "h": 360,
+      "mode": "RGBA",
+      "bytes": 35891
+    },
+    {
+      "file": "bg_near.png",
+      "w": 1280,
+      "h": 360,
+      "mode": "RGBA",
+      "bytes": 21402
+    },
+    {
+      "file": "btn_hover.png",
+      "w": 88,
+      "h": 28,
+      "mode": "RGBA",
+      "bytes": 1463
+    },
+    {
+      "file": "btn_normal.png",
+      "w": 88,
+      "h": 28,
+      "mode": "RGBA",
+      "bytes": 307
+    },
+    {
+      "file": "btn_pressed.png",
+      "w": 88,
+      "h": 28,
+      "mode": "RGBA",
+      "bytes": 281
+    },
+    {
+      "file": "char_blade_attack.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 3514
+    },
+    {
+      "file": "char_blade_death.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 5135
+    },
+    {
+      "file": "char_blade_hurt.png",
+      "w": 144,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1788
+    },
+    {
+      "file": "char_blade_idle.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 2051
+    },
+    {
+      "file": "char_blade_run.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 2947
+    },
+    {
+      "file": "char_blade_skill.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 4345
+    },
+    {
+      "file": "char_guard_attack.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 2892
+    },
+    {
+      "file": "char_guard_death.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 5278
+    },
+    {
+      "file": "char_guard_hurt.png",
+      "w": 144,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1731
+    },
+    {
+      "file": "char_guard_idle.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 2031
+    },
+    {
+      "file": "char_guard_run.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 3131
+    },
+    {
+      "file": "char_guard_skill.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 3522
+    },
+    {
+      "file": "char_lantern_attack.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 2565
+    },
+    {
+      "file": "char_lantern_death.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 5119
+    },
+    {
+      "file": "char_lantern_hurt.png",
+      "w": 144,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1301
+    },
+    {
+      "file": "char_lantern_idle.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1588
+    },
+    {
+      "file": "char_lantern_run.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1927
+    },
+    {
+      "file": "char_lantern_skill.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 3184
+    },
+    {
+      "file": "char_spark_attack.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 3660
+    },
+    {
+      "file": "char_spark_death.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 5899
+    },
+    {
+      "file": "char_spark_hurt.png",
+      "w": 144,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1881
+    },
+    {
+      "file": "char_spark_idle.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 2221
+    },
+    {
+      "file": "char_spark_run.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 3469
+    },
+    {
+      "file": "char_spark_skill.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 4444
+    },
+    {
+      "file": "demo_battle.html",
+      "bytes": 250236
+    },
+    {
+      "file": "enemy_ash_rat_attack.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1564
+    },
+    {
+      "file": "enemy_ash_rat_death.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 4213
+    },
+    {
+      "file": "enemy_ash_rat_idle.png",
+      "w": 192,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1144
+    },
+    {
+      "file": "enemy_ash_rat_move.png",
+      "w": 192,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1468
+    },
+    {
+      "file": "enemy_ember_hound_attack.png",
+      "w": 384,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 3065
+    },
+    {
+      "file": "enemy_ember_hound_death.png",
+      "w": 512,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 6524
+    },
+    {
+      "file": "enemy_ember_hound_idle.png",
+      "w": 256,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 1766
+    },
+    {
+      "file": "enemy_ember_hound_move.png",
+      "w": 256,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 2261
+    },
+    {
+      "file": "enemy_tree_shade_attack.png",
+      "w": 384,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 2785
+    },
+    {
+      "file": "enemy_tree_shade_death.png",
+      "w": 512,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 7889
+    },
+    {
+      "file": "enemy_tree_shade_idle.png",
+      "w": 256,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 1622
+    },
+    {
+      "file": "enemy_tree_shade_move.png",
+      "w": 256,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 1765
+    },
+    {
+      "file": "enemy_twig_walker_attack.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 2188
+    },
+    {
+      "file": "enemy_twig_walker_death.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 4204
+    },
+    {
+      "file": "enemy_twig_walker_idle.png",
+      "w": 192,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1331
+    },
+    {
+      "file": "enemy_twig_walker_move.png",
+      "w": 192,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1756
+    },
+    {
+      "file": "fire_lv1.png",
+      "w": 576,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 4164
+    },
+    {
+      "file": "fire_lv2.png",
+      "w": 576,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 4921
+    },
+    {
+      "file": "fire_lv3.png",
+      "w": 576,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 6031
+    },
+    {
+      "file": "fire_lv4.png",
+      "w": 576,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 7050
+    },
+    {
+      "file": "fx_burst.png",
+      "w": 384,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 459
+    },
+    {
+      "file": "fx_crit.png",
+      "w": 288,
+      "h": 48,
+      "mode": "RGBA",
+      "bytes": 1497
+    },
+    {
+      "file": "fx_hit.png",
+      "w": 128,
+      "h": 32,
+      "mode": "RGBA",
+      "bytes": 438
+    },
+    {
+      "file": "fx_slash.png",
+      "w": 320,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 989
+    },
+    {
+      "file": "icon_gold.png",
+      "w": 12,
+      "h": 12,
+      "mode": "RGBA",
+      "bytes": 161
+    },
+    {
+      "file": "icon_up_beacon.png",
+      "w": 16,
+      "h": 16,
+      "mode": "RGBA",
+      "bytes": 371
+    },
+    {
+      "file": "icon_up_ember.png",
+      "w": 16,
+      "h": 16,
+      "mode": "RGBA",
+      "bytes": 419
+    },
+    {
+      "file": "icon_up_store.png",
+      "w": 16,
+      "h": 16,
+      "mode": "RGBA",
+      "bytes": 166
+    },
+    {
+      "file": "icon_up_wall.png",
+      "w": 16,
+      "h": 16,
+      "mode": "RGBA",
+      "bytes": 134
+    },
+    {
+      "file": "icon_up_wood.png",
+      "w": 16,
+      "h": 16,
+      "mode": "RGBA",
+      "bytes": 181
+    },
+    {
+      "file": "icon_warmth.png",
+      "w": 12,
+      "h": 12,
+      "mode": "RGBA",
+      "bytes": 176
+    },
+    {
+      "file": "icon_wood.png",
+      "w": 12,
+      "h": 12,
+      "mode": "RGBA",
+      "bytes": 141
+    },
+    {
+      "file": "look_actions.gif",
+      "w": 990,
+      "h": 256,
+      "mode": "P",
+      "bytes": 99909
+    },
+    {
+      "file": "look_actions_attack.gif",
+      "w": 990,
+      "h": 256,
+      "mode": "P",
+      "bytes": 96864
+    },
+    {
+      "file": "look_battle.gif",
+      "w": 320,
+      "h": 180,
+      "mode": "P",
+      "bytes": 849545
+    },
+    {
+      "file": "look_fire_frames.png",
+      "w": 1728,
+      "h": 192,
+      "mode": "RGB",
+      "bytes": 9259
+    },
+    {
+      "file": "look_kit.png",
+      "w": 1200,
+      "h": 810,
+      "mode": "RGB",
+      "bytes": 51498
+    },
+    {
+      "file": "look_knee_fix.png",
+      "w": 636,
+      "h": 934,
+      "mode": "RGB",
+      "bytes": 18342
+    },
+    {
+      "file": "look_lighting_strip.png",
+      "w": 798,
+      "h": 830,
+      "mode": "RGB",
+      "bytes": 383298
+    },
+    {
+      "file": "look_scene_zone1.png",
+      "w": 1280,
+      "h": 720,
+      "mode": "RGB",
+      "bytes": 164358
+    },
+    {
+      "file": "panel.png",
+      "w": 64,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 306
+    },
+    {
+      "file": "panel_accent.png",
+      "w": 64,
+      "h": 64,
+      "mode": "RGBA",
+      "bytes": 324
+    }
+  ],
+  "changelog": [
+    {
+      "version": "v0.1",
+      "note": "首版样张：篝火/背景/UI/待机角色"
+    },
+    {
+      "version": "v0.2",
+      "note": "光照改为色温制；角色重画"
+    },
+    {
+      "version": "v0.3",
+      "note": "角色 6 组动作 148 帧；两骨骼 IK；取景框 48×48"
+    },
+    {
+      "version": "v0.3.1",
+      "note": "修正靴子侧视方向与跑动抬脚相位；长袍下摆随步伐摆动"
+    },
+    {
+      "version": "v0.4",
+      "note": "敌人 4 种 88 帧；战斗特效 4 类 23 帧；自包含可跑 HTML demo"
+    }
+  ],
+  "enemyFrame": {
+    "small": [
+      48,
+      48
+    ],
+    "elite": [
+      64,
+      64
+    ]
+  },
+  "enemyActions": {
+    "idle": 4,
+    "move": 4,
+    "attack": 6,
+    "death": 8
+  }
+}

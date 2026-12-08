@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 系统
+.DS_Store
+
+# 临时产物
+/tmp/
+*.tmp
+_bg.png
+_bg_battle.png
+
+# 编辑器
+.vscode/
+.idea/

@@ -1,0 +1,174 @@
+{
+  "facing": "left",
+  "enemies": {
+    "ash_rat": {
+      "kind": "小怪",
+      "zone": 1,
+      "size": [
+        48,
+        48
+      ],
+      "actions": {
+        "idle": {
+          "file": "enemy_ash_rat_idle.png",
+          "frames": 4,
+          "size": [
+            192,
+            48
+          ]
+        },
+        "move": {
+          "file": "enemy_ash_rat_move.png",
+          "frames": 4,
+          "size": [
+            192,
+            48
+          ]
+        },
+        "attack": {
+          "file": "enemy_ash_rat_attack.png",
+          "frames": 6,
+          "size": [
+            288,
+            48
+          ]
+        },
+        "death": {
+          "file": "enemy_ash_rat_death.png",
+          "frames": 8,
+          "size": [
+            384,
+            48
+          ]
+        }
+      }
+    },
+    "twig_walker": {
+      "kind": "小怪",
+      "zone": 1,
+      "size": [
+        48,
+        48
+      ],
+      "actions": {
+        "idle": {
+          "file": "enemy_twig_walker_idle.png",
+          "frames": 4,
+          "size": [
+            192,
+            48
+          ]
+        },
+        "move": {
+          "file": "enemy_twig_walker_move.png",
+          "frames": 4,
+          "size": [
+            192,
+            48
+          ]
+        },
+        "attack": {
+          "file": "enemy_twig_walker_attack.png",
+          "frames": 6,
+          "size": [
+            288,
+            48
+          ]
+        },
+        "death": {
+          "file": "enemy_twig_walker_death.png",
+          "frames": 8,
+          "size": [
+            384,
+            48
+          ]
+        }
+      }
+    },
+    "ember_hound": {
+      "kind": "精锐",
+      "zone": 2,
+      "size": [
+        64,
+        64
+      ],
+      "actions": {
+        "idle": {
+          "file": "enemy_ember_hound_idle.png",
+          "frames": 4,
+          "size": [
+            256,
+            64
+          ]
+        },
+        "move": {
+          "file": "enemy_ember_hound_move.png",
+          "frames": 4,
+          "size": [
+            256,
+            64
+          ]
+        },
+        "attack": {
+          "file": "enemy_ember_hound_attack.png",
+          "frames": 6,
+          "size": [
+            384,
+            64
+          ]
+        },
+        "death": {
+          "file": "enemy_ember_hound_death.png",
+          "frames": 8,
+          "size": [
+            512,
+            64
+          ]
+        }
+      }
+    },
+    "tree_shade": {
+      "kind": "精锐",
+      "zone": 2,
+      "size": [
+        64,
+        64
+      ],
+      "actions": {
+        "idle": {
+          "file": "enemy_tree_shade_idle.png",
+          "frames": 4,
+          "size": [
+            256,
+            64
+          ]
+        },
+        "move": {
+          "file": "enemy_tree_shade_move.png",
+          "frames": 4,
+          "size": [
+            256,
+            64
+          ]
+        },
+        "attack": {
+          "file": "enemy_tree_shade_attack.png",
+          "frames": 6,
+          "size": [
+            384,
+            64
+          ]
+        },
+        "death": {
+          "file": "enemy_tree_shade_death.png",
+          "frames": 8,
+          "size": [
+            512,
+            64
+          ]
+        }
+      }
+    }
+  },
+  "totalFrames": 88
+}

@@ -1,11 +1,8 @@
 /**
  * run_mobile.mjs — 移动端 demo 自动化测试（T1 / T2 / T4）
+ * 对应 demo v2（挂机循环做实）
  *
- * 用法：
- *   node tools/test/run_mobile.mjs <url>
- *   node tools/test/run_mobile.mjs http://127.0.0.1:8080/assets/mobile/demo_mobile.html
- *
- * 退出码 0 = 全部通过，1 = 有失败
+ * 用法：node tools/test/run_mobile.mjs <url>
  */
 import { Session, sleep } from './cdp.mjs';
 
@@ -21,82 +18,154 @@ function check(level, name, ok, detail) {
 
 const s = await Session.open(url, { width: 420, height: 900 });
 try {
-  // ---------------- T1 冒烟
+  // ---------- T1
   console.log('\n[ T1 冒烟 ]');
-  const boot = await s.json(
-    `JSON.stringify({loaded, total, mode, canvas:[cv.width,cv.height]})`);
+  const boot = await s.json(`JSON.stringify({loaded,total,mode,canvas:[cv.width,cv.height]})`);
   check('T1', '页面加载并初始化', boot.total > 0, `资源 ${boot.loaded}/${boot.total}`);
   check('T1', '资源全部加载', boot.loaded === boot.total);
   check('T1', '无 JS 异常', s.exceptions.length === 0,
     s.exceptions[0] ? String(s.exceptions[0]).slice(0, 90) : '');
   check('T1', '初始为挂机态', boot.mode === 'camp', `mode=${boot.mode}`);
 
-  // ---------------- T4 交互（挂机态按钮）
-  console.log('\n[ T4 交互回归 ]');
-  const wood0 = await s.eval('wood');
-  await s.tapBtn('action', 0);              // 添柴
-  await sleep(300);
-  const wood1 = await s.eval('wood');
-  check('T4', '添柴使木材增加', wood1 > wood0, `${wood0} → ${wood1}`);
+  // ---------- T2 挂机循环
+  console.log('\n[ T2 挂机循环 ]');
+  // 暖意随时间增长
+  await s.eval(`S.warmth=0; 'ok'`);
+  await sleep(1200);
+  const w1 = await s.eval('S.warmth');
+  check('T2', '暖意随时间自然增长', w1 > 0, `1.2s 后 warmth=${w1.toFixed(2)}`);
 
-  for (let i = 0; i < 5; i++) await s.tapBtn('upgrade', i);
-  await sleep(250);
-  check('T4', '五个升级按钮可点击不崩溃', s.exceptions.length === 0);
+  // 产出速率符合公式 0.8 × L^1.15
+  const rateInfo = await s.json(`(()=>{
+    S.flame=1; const r1=FM.warmthRate();
+    S.flame=10; const r10=FM.warmthRate();
+    S.flame=1;
+    return JSON.stringify({r1,r10,expect1:0.8,expect10:+Math.pow(10,1.15)*0.8});
+  })()`);
+  check('T2', '暖意速率符合公式 0.8×L^1.15',
+    Math.abs(rateInfo.r1 - rateInfo.expect1) < 0.001 &&
+    Math.abs(rateInfo.r10 - rateInfo.expect10) < 0.5,
+    `L1=${rateInfo.r1.toFixed(2)} L10=${rateInfo.r10.toFixed(1)}`);
 
-  // ---------------- 进入战斗
-  console.log('\n[ T2 状态断言 ]');
-  await s.tapBtn('action', 1);              // 远征
-  await sleep(800);
-  const st1 = await s.json(`JSON.stringify({mode, wave, partyHp:party.map(p=>p.hp)})`);
+  // 木材燃烧：把火焰拉高、柴仓压低，燃烧应大于拾柴
+  const burnInfo = await s.json(`(()=>{
+    S.flame=8; S.wall=1; S.store=1; S.wood=500;
+    const b=FM.burnRate(), g=FM.gatherRate();
+    return JSON.stringify({b,g,net:b-g});
+  })()`);
+  check('T2', '高火焰时柴耗大于拾柴（有升级压力）',
+    burnInfo.net > 0, `柴耗 ${burnInfo.b.toFixed(2)} / 拾柴 ${burnInfo.g.toFixed(2)}`);
+
+  // 升级：购买加柴
+  const buyInfo = await s.json(`(()=>{
+    S.flame=1; S.warmth=10000;
+    const before={lv:S.flame,w:S.warmth,rate:FM.warmthRate(),cost:FM.upgradeCost('flame')};
+    buy('flame');
+    return JSON.stringify({before,
+      after:{lv:S.flame,w:S.warmth,rate:FM.warmthRate()}});
+  })()`);
+  check('T2', '升级加柴：等级 +1', buyInfo.after.lv === buyInfo.before.lv + 1,
+    `Lv${buyInfo.before.lv} → Lv${buyInfo.after.lv}`);
+  check('T2', '升级加柴：扣除暖意',
+    Math.abs(buyInfo.before.w - buyInfo.before.cost - buyInfo.after.w) < 1,
+    `扣了 ${buyInfo.before.cost}`);
+  check('T2', '升级加柴：产出速率上升',
+    buyInfo.after.rate > buyInfo.before.rate,
+    `${buyInfo.before.rate.toFixed(2)} → ${buyInfo.after.rate.toFixed(2)}`);
+
+  // 石墙降低柴耗
+  const wallInfo = await s.json(`(()=>{
+    S.flame=8; S.wall=1; const b1=FM.burnRate();
+    S.wall=8; const b8=FM.burnRate(); S.wall=1;
+    return JSON.stringify({b1,b8});
+  })()`);
+  check('T2', '升级石墙：柴耗下降', wallInfo.b8 < wallInfo.b1,
+    `${wallInfo.b1.toFixed(2)} → ${wallInfo.b8.toFixed(2)}`);
+
+  // 柴仓提升容量与拾柴
+  const storeInfo = await s.json(`(()=>{
+    S.store=1; const c1=FM.cap(), g1=FM.gatherRate();
+    S.store=5; const c5=FM.cap(), g5=FM.gatherRate(); S.store=1;
+    return JSON.stringify({c1,c5,g1,g5});
+  })()`);
+  check('T2', '升级柴仓：容量上升', storeInfo.c5 > storeInfo.c1,
+    `${storeInfo.c1.toFixed(0)} → ${storeInfo.c5.toFixed(0)}`);
+  check('T2', '升级柴仓：拾柴速率上升', storeInfo.g5 > storeInfo.g1,
+    `${storeInfo.g1.toFixed(2)} → ${storeInfo.g5.toFixed(2)}`);
+
+  // 火焰档位联动
+  const tierInfo = await s.json(`(()=>{
+    const out=[]; for(const L of [1,4,6,9]){ S.flame=L; out.push(FM.fireTier()); }
+    S.flame=1; return JSON.stringify(out);
+  })()`);
+  check('T2', '火焰等级映射到 4 档外观',
+    JSON.stringify(tierInfo) === JSON.stringify([1,2,3,4]), `tiers=${tierInfo}`);
+
+  // 存档
+  const saveInfo = await s.json(`(()=>{
+    S.warmth=12345; S.flame=7; save();
+    S.warmth=0; S.flame=1;
+    const had=loadSave();
+    return JSON.stringify({had,warmth:S.warmth,flame:S.flame});
+  })()`);
+  check('T2', '存档可读回', saveInfo.had && saveInfo.warmth === 12345 && saveInfo.flame === 7,
+    `warmth=${saveInfo.warmth} flame=${saveInfo.flame}`);
+
+  // 离线结算
+  const offlineInfo = await s.json(`(()=>{
+    S.lastSave=Date.now()-8*3600*1000;
+    const before=S.warmth;
+    const rep=settleOffline();
+    return JSON.stringify({has:!!rep, seconds:rep?rep.seconds:0,
+      warm:rep?rep.warm:0, gained:S.warmth-before});
+  })()`);
+  check('T2', '离线 8 小时产生结算', offlineInfo.has && offlineInfo.seconds > 28000,
+    `${Math.round(offlineInfo.seconds/60)} 分钟，暖意 +${Math.round(offlineInfo.gained)}`);
+
+  // ---------- T2 战斗
+  console.log('\n[ T2 战斗 ]');
+  await s.eval(`S.warmth=0; S.flame=1; S.wall=1; S.store=1; backToCamp(); 'ok'`);
+  await s.tapBtn('action', 1);
+  await sleep(700);
+  const st1 = await s.json(`JSON.stringify({mode, wave})`);
   check('T2', '点击远征进入战斗', st1.mode === 'battle', `mode=${st1.mode}`);
 
-  // 敌人攻击最右侧队员
   await s.eval(`
     enemies.length = 0;
     enemies.push({type:'ash_rat',cw:48,ch:48,spd:0,atk:9,gold:3,
-      hp:9999,maxhp:9999,x:290,y:GROUND,state:'attack',t:1.45,anim:0});
+      hp:9999,maxhp:9999,x:290,y:GROUND,state:'attack',t:1.45,anim:0,hurt:0});
     'ok'`);
-  const hpBefore = await s.json('JSON.stringify(party.map(p=>Math.round(p.hp)))');
+  const hpA = await s.json('JSON.stringify(party.map(p=>Math.round(p.hp)))');
   await sleep(700);
-  const hpAfter = await s.json('JSON.stringify(party.map(p=>Math.round(p.hp)))');
-  const dmgIdx = hpAfter.findIndex((v, i) => v < hpBefore[i]);
+  const hpB = await s.json('JSON.stringify(party.map(p=>Math.round(p.hp)))');
+  const hurtIdx = hpB.findIndex((v, i) => v < hpA[i]);
   check('T2', '敌人攻击最右侧队员（怪从右来）',
-    dmgIdx === hpAfter.length - 1, `掉血索引 ${dmgIdx}，应为 ${hpAfter.length - 1}`);
+    hurtIdx === hpB.length - 1, `掉血索引 ${hurtIdx}`);
 
-  // 技能按钮可点
-  for (let i = 0; i < 4; i++) { await s.tapBtn('skill', i); await sleep(150); }
-  check('T4', '四个技能按钮可点击不崩溃', s.exceptions.length === 0);
-
-  // 死亡动画播完后不留下像素
+  // 死亡帧无残留
   await s.eval(`party[0].hp=0; party[0].deathT=0; 'ok'`);
   await sleep(1300);
   const deathRes = await s.json(`(()=>{
-    const s2 = img['c_guard_death'];
-    const cc = document.createElement('canvas'); cc.width=48; cc.height=48;
-    const cx = cc.getContext('2d'); cx.imageSmoothingEnabled=false;
-    cx.drawImage(s2, 7*48, 0, 48, 48, 0, 0, 48, 48);
-    const d = cx.getImageData(0,0,48,48).data;
+    const sh=img['c_guard_death'];
+    const cc=document.createElement('canvas'); cc.width=48; cc.height=48;
+    const cx=cc.getContext('2d'); cx.imageSmoothingEnabled=false;
+    cx.drawImage(sh,7*48,0,48,48,0,0,48,48);
+    const d=cx.getImageData(0,0,48,48).data;
     let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>0) n++;
-    return JSON.stringify({lastFramePixels:n, deathT:+party[0].deathT.toFixed(2)});
+    return JSON.stringify({px:n});
   })()`);
-  check('T2', '死亡动画最后一帧无残余像素', deathRes.lastFramePixels === 0,
-    `残留 ${deathRes.lastFramePixels} px`);
+  check('T2', '死亡动画最后一帧无残余像素', deathRes.px === 0, `残留 ${deathRes.px}px`);
 
-  // 全灭 → 结算
   await s.eval(`party.forEach(p=>{p.hp=0;p.deathT=1.2}); 'ok'`);
   await sleep(600);
   const res = await s.json(`JSON.stringify({mode, result})`);
-  check('T2', '全灭触发结算面板', res.mode === 'result');
-  check('T2', '结算标记为全灭', res.result && res.result.wiped === true);
-  check('T2', '结算含波次/击杀/金币',
-    res.result && ['wave','kills','gold','time'].every(k => k in res.result));
+  check('T2', '全灭触发结算', res.mode === 'result' && res.result && res.result.wiped === true);
 
-  // 回到火边
   await s.tapBtn('resultBtn', 1);
-  await sleep(500);
+  await sleep(400);
   const back = await s.json(`JSON.stringify({mode, hp:party.map(p=>p.maxhp-p.hp)})`);
-  check('T2', '回到火边恢复挂机态', back.mode === 'camp');
-  check('T2', '回营地后队伍满血', back.hp.every(v => v === 0), `缺血量 ${back.hp}`);
+  check('T2', '回到火边恢复挂机态并满血',
+    back.mode === 'camp' && back.hp.every(v => v === 0), `${back.mode} ${back.hp}`);
 
   check('T1', '全程无 JS 异常', s.exceptions.length === 0,
     s.exceptions.slice(0, 2).join(' | ').slice(0, 160));

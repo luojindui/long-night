@@ -48,7 +48,19 @@
         48,
         48
       ]
+    },
+    "levelup": {
+      "file": "fx_levelup.png",
+      "frames": 12,
+      "size": [
+        768,
+        64
+      ],
+      "cell": [
+        64,
+        64
+      ]
     }
   },
-  "totalFrames": 23
+  "totalFrames": 35
 }

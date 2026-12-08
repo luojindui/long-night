@@ -20,7 +20,9 @@ import numpy as np
 sys.path.insert(0, "/".join(__file__.split("/")[:-1]))
 from pixel_core import C, Canvas, hx, mix, pack_sheet
 
-FX = {"slash": 5, "hit": 4, "crit": 6, "burst": 8}
+INK = hx("#05060A")
+
+FX = {"slash": 5, "hit": 4, "crit": 6, "burst": 8, "levelup": 12}
 
 
 def _arc(c, cx, cy, r, a0, a1, color, width=2.0, steps=40):
@@ -127,7 +129,50 @@ def fx_burst(f, n=8):
     return c
 
 
-DRAW = {"slash": fx_slash, "hit": fx_hit, "crit": fx_crit, "burst": fx_burst}
+def fx_levelup(f, n=12):
+    """升级反馈：两道金色扩散环 + 上升火星 + 中心闪光。"""
+    c = Canvas(64, 64)
+    t = f / (n - 1)
+    cx, cy = 32, 40
+
+    # 中心爆闪（前期）
+    if t < 0.35:
+        k = 1 - t / 0.35
+        c.disc(cx, cy, 9 * k, hx("#FFFFFF"))
+        c.disc(cx, cy, 6 * k, hx("#FFF6D8"))
+
+    # 两道环，一前一后
+    for ri, delay in enumerate((0.0, 0.25)):
+        tt = (t - delay) / (1 - delay)
+        if tt <= 0 or tt >= 1:
+            continue
+        r = 6 + tt * 24
+        alpha_col = C["gold"] if ri == 0 else C["ember"]
+        steps = max(20, int(r * 3))
+        for k in range(steps):
+            a = math.radians(k * (360 / steps))
+            if (k + ri) % 2:
+                continue
+            c.put(int(cx + math.cos(a) * r), int(cy + math.sin(a) * r * 0.72),
+                  alpha_col)
+
+    # 上升火星
+    rng = np.random.default_rng(77)
+    for k in range(14):
+        base_x = cx + rng.uniform(-16, 16)
+        spd = rng.uniform(0.6, 1.0)
+        y = cy - t * 34 * spd
+        x = base_x + math.sin(t * 4 + k) * 2.5
+        if 0 <= y < 64:
+            col = C["gold"] if t < 0.5 else C["ember"]
+            c.put(int(x), int(y), col)
+            if t > 0.2:
+                c.put(int(x), int(y) + 1, mix(col, INK, 0.5))
+    return c
+
+
+DRAW = {"slash": fx_slash, "hit": fx_hit, "crit": fx_crit, "burst": fx_burst,
+        "levelup": fx_levelup}
 
 
 def frame(name, i):

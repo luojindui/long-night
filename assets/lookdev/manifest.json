@@ -83,9 +83,10 @@
     "characterFrames": 148,
     "fireFrames": 48,
     "enemyFrames": 88,
-    "fxFrames": 23,
-    "totalFrames": 350,
-    "bossFrames": 43
+    "fxFrames": 35,
+    "totalFrames": 394,
+    "bossFrames": 43,
+    "envFrames": 32
   },
   "groups": {
     "hero": [
@@ -154,10 +155,11 @@
       "enemy_twig_walker_move.png"
     ],
     "fx": [
-      "fx_burst.png",
-      "fx_crit.png",
+      "fx_slash.png",
       "fx_hit.png",
-      "fx_slash.png"
+      "fx_crit.png",
+      "fx_burst.png",
+      "fx_levelup.png"
     ],
     "playable": [
       "demo_battle.html"
@@ -169,6 +171,12 @@
       "boss_emberwood_skill.png",
       "boss_emberwood_hurt.png",
       "boss_emberwood_death.png"
+    ],
+    "env": [
+      "env_lantern.png",
+      "env_torch.png",
+      "env_firefly.png",
+      "env_embers.png"
     ]
   },
   "metadataFiles": [
@@ -760,6 +768,10 @@
     {
       "version": "v0.6",
       "note": "环带一 Boss「焚木巨像」43 帧完成"
+    },
+    {
+      "version": "v0.7",
+      "note": "环境动画 4 组 32 帧 + 升级特效 12 帧"
     }
   ],
   "enemyFrame": {

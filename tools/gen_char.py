@@ -100,15 +100,16 @@ def make_pose(action: str, i: int) -> dict:
         p["foot_b"] = (14.0 - dx * 0.4, 44.0)
 
     elif action == "hurt":
-        table = [(-3, 0), (-5, 1), (-2, 0)]
+        table = [(-2, 0), (-3, 1), (-1, 0)]
         dx, dy = table[i]
         p.update(dx=dx, dy=dy)
         p["knee_f"] = 0.2
         p["knee_b"] = -0.4
 
     elif action == "death":
-        table = [(0, 0, 0.00), (-1, 1, 0.00), (-2, 3, 0.00), (-3, 6, 0.00),
-                 (-3, 9, 0.15), (-3, 12, 0.40), (-3, 14, 0.70), (-3, 15, 1.00)]
+        # 注意：绘制里 dy = -p["dy"]，所以要向下沉就必须给负值
+        table = [(0, 0, 0.00), (-1, -1, 0.00), (-2, -2, 0.00), (-3, -4, 0.00),
+                 (-3, -5, 0.15), (-3, -6, 0.40), (-3, -7, 0.70), (-3, -8, 1.00)]
         dx, dy, dis = table[i]
         p.update(dx=dx, dy=dy, dissolve=dis)
         p["knee_f"] = 2.0

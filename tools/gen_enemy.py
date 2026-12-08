@@ -65,7 +65,7 @@ def _pose(action, i):
         p["bob"] = 1 if i in (1, 2) else 0
     elif action == "death":
         seq = [(0, 0.0), (0, 0.0), (-1, 0.0), (-1, 0.15),
-               (-2, 0.40), (-2, 0.65), (-3, 0.85), (-3, 1.0)]
+               (-1, 0.40), (-2, 0.65), (-2, 0.85), (-2, 1.0)]
         p["bob"], p["dissolve"] = seq[i]
     return p
 
@@ -74,18 +74,18 @@ def _pose(action, i):
 
 def draw_ash_rat(c, p):
     """小怪：低伏的四足小兽，灰烬色，红眼。剪影：横向低矮。"""
-    dx = p["lunge"]
+    dx = p["lunge"] * 0.6
     dy = p["bob"]
     fur = hx("#4A4250")
     fur_d = hx("#2A2632")
     fur_l = hx("#6E6478")
     belly = hx("#38323E")
-    y0 = 40 - dy
+    y0 = 38 - dy
 
     # 尾巴
     tw = math.sin(p.get("leg", 0) / 4 * 6.28) * 2
-    c.capsule((14, y0 - 4), (5, y0 - 10 + tw), 1.0, fur_d)
-    c.capsule((5, y0 - 10 + tw), (2, y0 - 15 + tw), 0.7, fur_d)
+    c.capsule((14, y0 - 4), (6, y0 - 10 + tw), 1.0, fur_d)
+    c.capsule((6, y0 - 10 + tw), (4, y0 - 15 + tw), 0.7, fur_d)
 
     # 身体
     c.ellipse(21 + dx, y0 - 5, 9.5, 6.0, fur)
@@ -115,8 +115,8 @@ def draw_ash_rat(c, p):
     c.put(int(hx_ + 3), int(hy_ - 1), C["crimson"])
     c.put(int(hx_ + 4), int(hy_ - 1), C["ember"])
     # 胡须
-    c.line((hx_ + 9, hy_ + 1), (hx_ + 13, hy_ - 2), fur_l)
-    c.line((hx_ + 9, hy_ + 1), (hx_ + 13, hy_ + 1), fur_l)
+    c.line((hx_ + 9, hy_ + 1), (hx_ + 12, hy_ - 1), fur_l)
+    c.line((hx_ + 9, hy_ + 1), (hx_ + 12, hy_ + 1), fur_l)
     # 张嘴
     if p["mouth"] > 0.4:
         c.rect(int(hx_ + 5), int(hy_ + 2), 4, 1, INK)
@@ -187,19 +187,19 @@ def draw_twig_walker(c, p):
 
 def draw_ember_hound(c, p):
     """精锐：大型四足，背脊与胸腔有炽热裂口。剪影：前倾的凶犬。"""
-    dx = p["lunge"] * 1.4
+    dx = p["lunge"] * 1.0
     dy = p["bob"]
     fur = hx("#3E2A2E")
     fur_d = hx("#241418")
     fur_l = hx("#6A4046")
-    y0 = 54 - dy
+    y0 = 52 - dy
     cx = 30
 
     # 尾巴（火焰状）
     sw = math.sin((p.get("leg", 0)) / 4 * 6.28)
-    c.capsule((cx - 16, y0 - 8), (cx - 25, y0 - 16 + sw * 2), 1.6, fur_d)
-    c.poly([(cx - 24, y0 - 15 + sw * 2), (cx - 30, y0 - 24 + sw * 3),
-            (cx - 26, y0 - 14), (cx - 22, y0 - 10)], C["ember"])
+    c.capsule((cx - 16, y0 - 8), (cx - 24, y0 - 16 + sw * 2), 1.6, fur_d)
+    c.poly([(cx - 23, y0 - 15 + sw * 2), (cx - 28, y0 - 23 + sw * 3),
+            (cx - 25, y0 - 14), (cx - 21, y0 - 10)], C["ember"])
 
     # 身体
     c.ellipse(cx + dx, y0 - 10, 12.5, 7.5, fur)
@@ -249,14 +249,14 @@ def draw_tree_shade(c, p):
     body = hx("#14121C")
     body_d = hx("#0A0910")
     body_l = hx("#262233")
-    y0 = 60 - dy
+    y0 = 57 - dy
     cx = 32 + dx
 
     # 下方飘散的须
     for k in range(7):
         sway = math.sin((p.get("leg", 0) / 4 * 6.28) + k * 0.9) * 2.2
         lx = cx - 12 + k * 4
-        c.capsule((lx, y0 - 14), (lx + sway, y0 + 2), 1.2, body_d)
+        c.capsule((lx, y0 - 14), (lx + sway, y0 - 3), 1.2, body_d)
 
     # 主体：上宽下窄的斗篷
     c.poly([(cx - 16, y0 + 2), (cx - 15, y0 - 26), (cx - 9, y0 - 40),
@@ -286,9 +286,9 @@ def draw_tree_shade(c, p):
 
     # 伸出的枯枝手
     arm = math.sin(p.get("leg", 0) / 4 * 6.28) * 2
-    c.capsule((cx + 13, y0 - 22), (cx + 22 + p["lunge"], y0 - 16 + arm), 1.3, body)
-    c.capsule((cx + 22 + p["lunge"], y0 - 16 + arm), (cx + 27 + p["lunge"], y0 - 9 + arm),
-              0.9, body_d)
+    c.capsule((cx + 13, y0 - 22), (cx + 20 + p["lunge"] * 0.5, y0 - 16 + arm), 1.3, body)
+    c.capsule((cx + 20 + p["lunge"] * 0.5, y0 - 16 + arm),
+              (cx + 23 + p["lunge"] * 0.5, y0 - 9 + arm), 0.9, body_d)
     _finish(c, hx("#3A3550"), up=0.14, down=0.40)
     _dissolve(c, p["dissolve"])
 

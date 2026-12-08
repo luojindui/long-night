@@ -84,7 +84,8 @@
     "fireFrames": 48,
     "enemyFrames": 88,
     "fxFrames": 23,
-    "totalFrames": 307
+    "totalFrames": 350,
+    "bossFrames": 43
   },
   "groups": {
     "hero": [
@@ -160,6 +161,14 @@
     ],
     "playable": [
       "demo_battle.html"
+    ],
+    "boss": [
+      "boss_emberwood_idle.png",
+      "boss_emberwood_move.png",
+      "boss_emberwood_attack.png",
+      "boss_emberwood_skill.png",
+      "boss_emberwood_hurt.png",
+      "boss_emberwood_death.png"
     ]
   },
   "metadataFiles": [
@@ -747,6 +756,10 @@
     {
       "version": "v0.4",
       "note": "敌人 4 种 88 帧；战斗特效 4 类 23 帧；自包含可跑 HTML demo"
+    },
+    {
+      "version": "v0.6",
+      "note": "环带一 Boss「焚木巨像」43 帧完成"
     }
   ],
   "enemyFrame": {
@@ -764,5 +777,9 @@
     "move": 4,
     "attack": 6,
     "death": 8
-  }
+  },
+  "bossFrame": [
+    128,
+    128
+  ]
 }

@@ -1,0 +1,61 @@
+{
+  "name": "焚木巨像",
+  "nameEn": "Emberwood Colossus",
+  "zone": 1,
+  "size": [
+    128,
+    128
+  ],
+  "facing": "left",
+  "actions": {
+    "idle": {
+      "file": "boss_emberwood_idle.png",
+      "frames": 6,
+      "size": [
+        768,
+        128
+      ]
+    },
+    "move": {
+      "file": "boss_emberwood_move.png",
+      "frames": 6,
+      "size": [
+        768,
+        128
+      ]
+    },
+    "attack": {
+      "file": "boss_emberwood_attack.png",
+      "frames": 8,
+      "size": [
+        1024,
+        128
+      ]
+    },
+    "skill": {
+      "file": "boss_emberwood_skill.png",
+      "frames": 10,
+      "size": [
+        1280,
+        128
+      ]
+    },
+    "hurt": {
+      "file": "boss_emberwood_hurt.png",
+      "frames": 3,
+      "size": [
+        384,
+        128
+      ]
+    },
+    "death": {
+      "file": "boss_emberwood_death.png",
+      "frames": 10,
+      "size": [
+        1280,
+        128
+      ]
+    }
+  },
+  "totalFrames": 43
+}

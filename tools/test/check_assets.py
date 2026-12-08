@@ -89,7 +89,10 @@ def main():
         if name.startswith("char_"):
             cell = (48, 48)
         elif name.startswith("enemy_"):
-            cell = (64 if "ember_hound" in name or "tree_shade" in name else 48, 64 if "ember_hound" in name or "tree_shade" in name else 48)
+            big = "ember_hound" in name or "tree_shade" in name
+            cell = (64, 64) if big else (48, 48)
+        elif name.startswith("boss_"):
+            cell = (128, 128)
         else:
             continue
         if w % cell[0] or h % cell[1]:

@@ -178,6 +178,13 @@
       "env_torch.png",
       "env_firefly.png",
       "env_embers.png"
+    ],
+    "wall": [
+      "wall_full.png",
+      "wall_crack1.png",
+      "wall_crack2.png",
+      "wall_rubble.png",
+      "wall_crenel.png"
     ]
   },
   "metadataFiles": [
@@ -805,6 +812,10 @@
     {
       "version": "v0.15",
       "note": "调试模式"
+    },
+    {
+      "version": "v0.16",
+      "note": "城墙素材 32×80，4 个破损状态（守城玩法核心）"
     }
   ],
   "enemyFrame": {
@@ -827,5 +838,9 @@
     128,
     128
   ],
-  "targetFrames": 766
+  "targetFrames": 766,
+  "wallSegment": [
+    32,
+    80
+  ]
 }

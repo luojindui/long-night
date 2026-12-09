@@ -25,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 ASSETS = os.path.join(ROOT, "assets", "lookdev")
 
 # 这些图集允许内容触边（背景是可平铺的，本身就该填满）
-EDGE_EXEMPT = ("bg_", "look_", "fx_", "fire_")
+EDGE_EXEMPT = ("bg_", "look_", "fx_", "fire_", "wall_")  # 平铺/粒子/墙段本就该填满
 
 # 报告唯一色数时的警戒线（超过就提示，不判失败）
 COLOR_WARN = 64

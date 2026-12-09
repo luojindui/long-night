@@ -1,0 +1,72 @@
+{
+  "frameWidth": 24,
+  "frameHeight": 40,
+  "travelers": {
+    "refugee": {
+      "name": "逃难者",
+      "actions": {
+        "idle": {
+          "file": "traveler_refugee_idle.png",
+          "frames": 4
+        },
+        "leave": {
+          "file": "traveler_refugee_leave.png",
+          "frames": 4
+        }
+      }
+    },
+    "scavenger": {
+      "name": "拾荒人",
+      "actions": {
+        "idle": {
+          "file": "traveler_scavenger_idle.png",
+          "frames": 4
+        },
+        "leave": {
+          "file": "traveler_scavenger_leave.png",
+          "frames": 4
+        }
+      }
+    },
+    "bard": {
+      "name": "游吟者",
+      "actions": {
+        "idle": {
+          "file": "traveler_bard_idle.png",
+          "frames": 4
+        },
+        "leave": {
+          "file": "traveler_bard_leave.png",
+          "frames": 4
+        }
+      }
+    },
+    "veteran": {
+      "name": "老兵",
+      "actions": {
+        "idle": {
+          "file": "traveler_veteran_idle.png",
+          "frames": 4
+        },
+        "leave": {
+          "file": "traveler_veteran_leave.png",
+          "frames": 4
+        }
+      }
+    },
+    "faceless": {
+      "name": "无面者",
+      "actions": {
+        "idle": {
+          "file": "traveler_faceless_idle.png",
+          "frames": 4
+        },
+        "leave": {
+          "file": "traveler_faceless_leave.png",
+          "frames": 4
+        }
+      }
+    }
+  },
+  "totalFrames": 40
+}

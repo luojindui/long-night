@@ -111,8 +111,12 @@ def collect(asset_dir, outdir):
     for act in ("idle", "move", "attack", "death"):
         A[f"boss_{act}"] = data_uri(
             os.path.join(asset_dir, f"boss_emberwood_{act}.png"))
+    for tk in ("refugee","scavenger","bard","veteran","faceless"):
+        A[f"tv_{tk}"] = data_uri(os.path.join(asset_dir, f"traveler_{tk}_idle.png"))
     for wst in ("full", "crack1", "crack2", "rubble", "crenel"):
         A[f"wall_{wst}"] = data_uri(os.path.join(asset_dir, f"wall_{wst}.png"))
+    for tk in ("refugee","scavenger","bard","veteran","faceless"):
+        A[f"tv_{tk}"] = data_uri(os.path.join(asset_dir, f"traveler_{tk}_idle.png"))
     for wst in ("full", "crack1", "crack2", "rubble", "crenel"):
         A[f"wall_{wst}"] = data_uri(os.path.join(asset_dir, f"wall_{wst}.png"))
     for fx in ("slash", "hit", "crit", "burst", "levelup", "flare",
@@ -468,6 +472,47 @@ function syncDbgRefs(){}
 
 let skillCdBase=0;
 let atkBuffT=0, atkBuffMul=1;
+
+// ---- 旅人系统（GDD 第 9 章，让「灯柱」升级有实际效果）
+const TRAVELERS=[
+  {k:'refugee', name:'逃难者', wood:[5,10], gold:[10,20],
+   msg:'往北走三里，有片烧焦的林子。别去。那里的树会看着你。'},
+  {k:'scavenger', name:'拾荒人', wood:[10,18], gold:[8,16],
+   msg:'东边的废墟底下还埋着东西，就是不太干净。'},
+  {k:'bard', name:'游吟者', wood:[0,0], gold:[25,45],
+   msg:'长夜之前，这里是有太阳的。歌里是这么唱的。'},
+  {k:'veteran', name:'老兵', wood:[6,12], gold:[15,30],
+   msg:'深渊边上别久留。我这条胳膊，就是在那儿丢的。'},
+  {k:'faceless', name:'无面者', wood:[20,30], gold:[40,70],
+   msg:'……（它什么都没有说。）'},
+];
+let traveler=null;         // 当前到访的旅人
+let travelerT=0;           // 剩余停留时间
+let travelerCd=45;         // 下次到访倒计时（秒）
+let travelerLog=[];        // 已收集的留言
+
+function travelerInterval(){
+  // 灯柱每级 -12%，下限 25 秒
+  return Math.max(25, 90 * Math.pow(0.88, S.beacon-1));
+}
+function spawnTraveler(){
+  const t=TRAVELERS[Math.floor(Math.random()*TRAVELERS.length)];
+  const w=Math.round(t.wood[0]+Math.random()*(t.wood[1]-t.wood[0]));
+  const g=Math.round(t.gold[0]+Math.random()*(t.gold[1]-t.gold[0]));
+  traveler={...t, wood:w, gold:g};
+  travelerT=30;
+  travelerLog.push(t.msg);
+  say(t.name+' 来到火边');
+}
+function claimTraveler(){
+  if(!traveler) return;
+  S.wood=Math.min(FM.cap(), S.wood+traveler.wood);
+  S.gold+=traveler.gold;
+  say(traveler.name+' 留下 '+traveler.wood+' 柴 / '+traveler.gold+' 金币');
+  traveler=null; travelerT=0;
+  travelerCd=travelerInterval();
+  save();
+}
 let btnFlash=null;   // 升级按钮的短暂高亮反馈
 function spawn(){
   const elite=wave>=3&&Math.random()<0.4;
@@ -555,6 +600,14 @@ function update(dt){
   for(const p of party){ if(p.hurtT>0) p.hurtT-=dt; }
   if(mode==='camp'){
     for(const p of party) p.hp=Math.min(p.maxhp,p.hp+3*dt);
+    // 旅人：到访 → 停留 30 秒 → 离开
+    if(traveler){
+      travelerT-=dt;
+      if(travelerT<=0){ traveler=null; travelerCd=travelerInterval(); }
+    }else{
+      travelerCd-=dt;
+      if(travelerCd<=0) spawnTraveler();
+    }
     return;
   }
   if(mode!=='battle') return;
@@ -780,6 +833,10 @@ cv.addEventListener('pointerdown',e=>{
     const b=hit(BTN.resultBtn,p); if(b)b.act(); return;
   }
   if(mode==='camp'){
+    // 旅人
+    if(traveler && p.x>=56 && p.x<=96 && p.y>=GROUND-60 && p.y<=GROUND+4){
+      claimTraveler(); return;
+    }
     if(hit([BTN.fire],p)){ tryFlare(); return; }
     const a=hit(BTN.action,p); if(a){
       if(a.i===1){ startBattle('expedition'); return; }   // 远征
@@ -903,6 +960,16 @@ function render(){
     // 提示文字：不写的话玩家不知道要点头上这团火
     const bob=Math.sin(elapsed*7)*2;
     text('点燃',FIRE_X+24,GROUND-92+bob,10,'#FFCD75','center',true);
+  }
+
+  // 旅人（营地态，站在火堆右侧）
+  if(mode==='camp' && traveler && img['tv_'+traveler.k]){
+    const ty=GROUND-4, tx=64;
+    groundShadow(tx+12, ty, 9);
+    cell('tv_'+traveler.k, Math.floor(elapsed*4)%4, tx, ty-40, 24, 40, false);
+    // 头顶提示
+    const bob=Math.sin(elapsed*3)*2;
+    text('旅人', tx+12, ty-48+bob, 7, '#FFCD75', 'center');
   }
 
   // 队伍（按脚底 y 决定纵深：y 越小越靠后，先画后排）
@@ -1056,6 +1123,15 @@ function drawHUD(){
       ctx.fillStyle=bossRef.phase===2?'#B13E53':'#EF7D57';
       ctx.fillRect(bx,by+1,bw*r,5);
     }
+  }
+
+  // 旅人提示
+  if(mode==='camp' && traveler){
+    const x=44, y=GROUND-72;
+    ctx.fillStyle='rgba(10,12,19,.9)';
+    ctx.fillRect(x-2, y-9, 84, 17);
+    text(traveler.name+'  '+Math.ceil(travelerT)+'s', x, y, 7, '#FFCD75');
+    text('点击领取 +'+traveler.wood+'柴 +'+traveler.gold+'金', x, y+7, 6, '#8A94AC');
   }
 
   // 升级入口

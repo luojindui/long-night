@@ -221,6 +221,27 @@ try {
   check('T4', '速度倍率可切换', await s.eval(`dbg.speed`) === 20);
   await s.eval(`dbg.speed=1; dbg.open=false; S.warmth=0; 'ok'`);
 
+  // ---------- T2 旅人系统 ----------
+  console.log('\n[ T2 旅人系统 ]');
+  await s.eval(`backToCamp(); traveler=null; travelerCd=0.05; S.wood=100; S.gold=0; 'ok'`);
+  await sleep(800);
+  const tv = await s.json(`traveler?JSON.stringify({k:traveler.k,wood:traveler.wood,gold:traveler.gold}):'null'`);
+  check('T2', '旅人自动到访', tv !== 'null' && tv.k, tv === 'null' ? '未出现' : `name=${tv.k}`);
+  if (tv !== 'null') {
+    const w0 = await s.eval('S.wood'), g0 = await s.eval('S.gold');
+    await s.eval('claimTraveler(); "ok"');
+    await sleep(200);
+    const w1 = await s.eval('S.wood'), g1 = await s.eval('S.gold');
+    check('T2', '领取旅人获得木材', w1 > w0, `${Math.round(w0)} → ${Math.round(w1)}`);
+    check('T2', '领取旅人获得金币', g1 > g0, `${Math.round(g0)} → ${Math.round(g1)}`);
+  }
+  const tvInterval = await s.json(`(()=>{
+    S.beacon=1; const a=travelerInterval();
+    S.beacon=10; const b=travelerInterval(); S.beacon=1;
+    return JSON.stringify({a,b});})()`);
+  check('T2', '灯柱升级缩短旅人间隔', tvInterval.b < tvInterval.a,
+    `${tvInterval.a.toFixed(0)}s → ${tvInterval.b.toFixed(0)}s`);
+
   // ---------- T2 副本与 Boss ----------
   console.log('\n[ T2 副本 / Boss ]');
   await s.eval(`backToCamp(); S.unlocked=1; 'ok'`);

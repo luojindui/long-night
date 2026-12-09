@@ -72,7 +72,31 @@
         64,
         64
       ]
+    },
+    "wallfix": {
+      "file": "fx_wallfix.png",
+      "frames": 10,
+      "size": [
+        320,
+        128
+      ],
+      "cell": [
+        32,
+        128
+      ]
+    },
+    "wallshatter": {
+      "file": "fx_wallshatter.png",
+      "frames": 10,
+      "size": [
+        640,
+        64
+      ],
+      "cell": [
+        64,
+        64
+      ]
     }
   },
-  "totalFrames": 45
+  "totalFrames": 65
 }

@@ -22,7 +22,7 @@ from pixel_core import C, Canvas, hx, mix, pack_sheet
 
 INK = hx("#05060A")
 
-FX = {"slash": 5, "hit": 4, "crit": 6, "burst": 8, "levelup": 12, "flare": 10}
+FX = {"slash": 5, "hit": 4, "crit": 6, "burst": 8, "levelup": 12, "flare": 10, "wallfix": 10, "wallshatter": 10}
 
 
 def _arc(c, cx, cy, r, a0, a1, color, width=2.0, steps=40):
@@ -221,8 +221,67 @@ def fx_flare(f, n=10):
     return c
 
 
+def fx_wallfix(f, n=10):
+    """修墙：砖块从下往上一层层补回去，伴随暖光。"""
+    c = Canvas(32, 128)
+    t = f / (n - 1)
+    # 已修复的高度（从底往上）
+    h = int(128 * min(1.0, t * 1.25))
+    for y in range(128 - h, 128):
+        for x in range(2, 30):
+            if (x + y) % 9 == 0:      # 砖缝
+                continue
+            k = (y - (128 - h)) / max(1, h)
+            col = mix(C["ember"], C["gold"], k * 0.7)
+            c.put(x, y, col)
+    # 上升的暖光点
+    rng = np.random.default_rng(41)
+    for i in range(10):
+        px = int(rng.integers(3, 29))
+        py = int(128 - ((t * 1.2 + i / 10) % 1.0) * 120)
+        if 0 <= py < 128:
+            c.put(px, py, C["gold"] if i % 2 else hx("#FFF6D8"))
+    return c
+
+
+def fx_wallshatter(f, n=10):
+    """城墙破碎：大量碎石向外抛射 + 尘土。"""
+    c = Canvas(64, 64)
+    t = f / (n - 1)
+    cx, cy = 32, 40
+    rng = np.random.default_rng(77)
+    # 冲击白闪
+    if t < 0.25:
+        k = 1 - t/0.25
+        c.rect(int(cx-10*k), int(cy-10*k), int(20*k)+1, int(20*k)+1,
+               mix(hx("#FFFFFF"), hx("#FFCD75"), 0.4))
+    for i in range(70):
+        ang = rng.uniform(-2.6, -0.5)
+        spd = rng.uniform(0.5, 1.0)
+        dist = t * 34 * spd
+        x = cx + math.cos(ang) * dist * 1.3
+        y = cy + math.sin(ang) * dist + t * t * 20 * spd
+        if 0 <= x < 64 and 0 <= y < 64:
+            sz = 3 if i % 5 == 0 else (2 if i % 3 == 0 else 1)
+            col = hx("#4A5A6A") if i % 3 else hx("#7D93AE")
+            c.rect(int(x), int(y), sz, sz, col)
+            if sz > 1:
+                c.put(int(x)+sz, int(y)+sz, hx("#2A2A36"))
+    # 尘土
+    if t < 0.85:
+        for i in range(34):
+            ang = rng.uniform(-3.0, -0.2)
+            dist = t * 26
+            x = cx + math.cos(ang) * dist
+            y = cy + math.sin(ang) * dist
+            if 0 <= x < 64 and 0 <= y < 64:
+                c.put(int(x), int(y), hx("#3A3A46") if i % 2 else hx("#2A2A36"))
+    return c
+
+
 DRAW = {"slash": fx_slash, "hit": fx_hit, "crit": fx_crit, "burst": fx_burst,
-        "levelup": fx_levelup, "flare": fx_flare}
+        "levelup": fx_levelup, "flare": fx_flare,
+        "wallfix": fx_wallfix, "wallshatter": fx_wallshatter}
 
 
 def frame(name, i):

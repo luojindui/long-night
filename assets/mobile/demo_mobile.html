@@ -175,7 +175,7 @@ function tryFlare(){
   if(flareWin>0 && flareT<=0){
     flareT=10;
     flareWin=0;
-    addFx('flare', FIRE_X+24, GROUND-56, 0.7);
+    addFx('flare', FIRE_X+24, GROUND-22, 0.7);
     say('爆燃！产出 ×'+FM.flareMult().toFixed(1));
     return true;
   }

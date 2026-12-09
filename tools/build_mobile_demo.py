@@ -100,6 +100,9 @@ def collect(asset_dir, outdir):
                 os.path.join(asset_dir, f"enemy_{name}_{act}.png"))
     for lv in (1, 2, 3, 4):
         A[f"fire{lv}"] = data_uri(os.path.join(asset_dir, f"fire_lv{lv}.png"))
+    for act in ("idle", "move", "attack", "death"):
+        A[f"boss_{act}"] = data_uri(
+            os.path.join(asset_dir, f"boss_emberwood_{act}.png"))
     for fx in ("slash", "hit", "crit", "burst", "levelup", "flare"):
         A[f"fx_{fx}"] = data_uri(os.path.join(asset_dir, f"fx_{fx}.png"))
     return A
@@ -212,6 +215,8 @@ let enemies=[],fx=[],pops=[],
 
 const CLASSES=['guard','lantern','blade','spark'];
 const PARTY_X=[150,188,226,264];
+const PARTY_X_BOSS=[88,120,152,184];   // Boss 战：队伍左收，右侧留给 128px 的 Boss
+function partyX(i){ return (typeof bossRef!=='undefined'&&bossRef)?PARTY_X_BOSS[i]:PARTY_X[i]; }
 const party=[
   {cls:'guard',hp:120,maxhp:120,atk:9,cd:0,cdMax:1.15,anim:-1,deathT:-1},
   {cls:'lantern',hp:90,maxhp:90,atk:6,cd:0,cdMax:1.35,anim:-1,deathT:-1},
@@ -219,7 +224,10 @@ const party=[
   {cls:'spark',hp:75,maxhp:75,atk:11,cd:0,cdMax:1.05,anim:-1,deathT:-1},
 ];
 const EDEF={ash_rat:{hp:34,atk:5,spd:36,cw:48,ch:48,gold:3},
-            ember_hound:{hp:110,atk:11,spd:22,cw:64,ch:64,gold:9}};
+            ember_hound:{hp:110,atk:11,spd:22,cw:64,ch:64,gold:9},
+            boss:{hp:900,atk:16,spd:30,cw:128,ch:128,gold:80}};
+const BOSS_ANIM={idle:6,move:6,attack:8,death:10};
+const DUNGEON_WAVES=3;         // 副本：3 波小怪后出 Boss
 const FXN={slash:5,hit:4,crit:6,burst:8,levelup:12,flare:10};
 const FXC={slash:64,hit:32,crit:48,burst:48,levelup:64,flare:64};
 
@@ -302,17 +310,36 @@ function buy(k){
 }
 
 // ================= 战斗 =================
-function startBattle(){
+let battleKind='expedition';   // expedition | dungeon
+let bossSpawned=false, bossRef=null, victory=false;
+
+function startBattle(kind){
+  battleKind=kind||'expedition';
   mode='battle'; enemies=[];fx=[];pops=[];
   wave=1;kills=0;runGold=0;battleT=0;spawnT=0.4;
+  bossSpawned=false;bossRef=null;victory=false;
   for(const p of party){p.hp=p.maxhp;p.cd=0;p.anim=-1;p.deathT=-1;}
-  say('远征开始');
+  say(battleKind==='dungeon'?'攻打据点':'远征开始');
+}
+
+function spawnBoss(){
+  const d=EDEF.boss;
+  const b={type:'boss',cw:128,ch:128,spd:d.spd,atk:d.atk,gold:d.gold,
+    hp:d.hp,maxhp:d.hp,x:356,y:GROUND,state:'move',t:0,anim:0,hurt:0,
+    phase:1,roar:1.0};
+  enemies.push(b); bossRef=b; bossSpawned=true;
+  say('焚木巨像 现身！');
 }
 function endBattle(wiped){
   mode='result';
   S.bestWave=Math.max(S.bestWave,wave);
+  if(!wiped && battleKind==='dungeon'){
+    victory=true;
+    S.unlocked=Math.max(S.unlocked||1,2);   // 通关据点 → 解锁环带二
+  }
   save();
-  result={wiped,wave,kills,gold:runGold,time:Math.round(battleT)};
+  result={wiped,victory,dungeon:battleKind==='dungeon',
+    wave,kills,gold:runGold,time:Math.round(battleT)};
 }
 let result=null;
 function backToCamp(){
@@ -366,10 +393,16 @@ function update(dt){
   battleT+=dt;
   if(skillCd>0) skillCd-=dt;
   spawnT-=dt;
-  if(spawnT<=0&&enemies.filter(e=>e.hp>0).length<4){
+  const aliveN=enemies.filter(e=>e.hp>0).length;
+  if(battleKind==='dungeon'&&wave>DUNGEON_WAVES&&!bossSpawned&&aliveN===0){
+    spawnBoss();
+  }else if(spawnT<=0&&aliveN<4&&!(battleKind==='dungeon'&&wave>DUNGEON_WAVES)){
     spawn(); spawnT=Math.max(0.7,1.9-wave*0.08);
   }
-  if(kills>0&&kills%4===0&&!enemies.some(e=>e.state!=='death')) wave++;
+  if(kills>0&&kills%4===0&&!enemies.some(e=>e.state!=='death')){
+    wave++;
+    if(battleKind==='dungeon'&&wave===DUNGEON_WAVES+1) say('据点守卫出现');
+  }
 
   for(const p of party){
     if(p.hp<=0){ if(p.deathT>=0)p.deathT+=dt; continue; }
@@ -393,6 +426,49 @@ function update(dt){
   for(const e of enemies){
     e.t+=dt;
     if(e.hurt>0)e.hurt-=dt;
+
+    // ---- Boss 专用 AI ----
+    if(e.type==='boss'){
+      if(e.roar>0){ e.roar-=dt; e.anim=Math.floor(e.t*6)%6; continue; }
+      // 二阶段：HP 低于 50% → 狂暴
+      if(e.phase===1 && e.hp < e.maxhp*0.5){
+        e.phase=2; e.spd*=1.4; e.roar=1.0;
+        say('焚木巨像 狂暴了！');
+        addFx('crit', e.x+e.cw/2, GROUND-70, 0.7);
+      }
+      if(e.state==='death'){
+        e.anim=Math.min(9,Math.floor(e.t*7));
+        if(e.t>1.2){ e.dead=true; endBattle(false); }
+        continue;
+      }
+      if(e.state==='move'){
+        e.x-=e.spd*dt; e.anim=Math.floor(e.t*6)%6;
+        if(e.x<232){ e.state='attack'; e.t=0; }
+      }else if(e.state==='attack'){
+        e.anim=Math.floor(e.t*7)%8;
+        const cd = e.phase===2?1.1:1.7;
+        if(e.t>cd){
+          e.t=0;
+          const alive=party.filter(p=>p.hp>0);
+          if(alive.length){
+            // 群体震地：打所有人
+            const hitAll = Math.random()<0.45;
+            const tgtList = hitAll?alive:[alive[alive.length-1]];
+            for(const tgt of tgtList){
+              const dmg=Math.round(e.atk*(0.8+Math.random()*0.4)*(hitAll?0.65:1));
+              tgt.hp=Math.max(0,tgt.hp-dmg);
+              const idx=party.indexOf(tgt);
+              popup(partyX(idx)+24,GROUND-58,'-'+dmg,'#EF7D57');
+              addFx('hit',partyX(idx)+24,GROUND-50,0.33);
+              if(tgt.hp<=0)tgt.deathT=0;
+            }
+            if(hitAll){ addFx('crit',LW/2,GROUND-20,0.6); say('震地！'); }
+          }
+        }
+      }
+      continue;
+    }
+
     if(e.state==='move'){
       e.x-=e.spd*dt; e.anim=Math.floor(e.t*8)%4;
       if(e.x<300){e.state='attack';e.t=0;}
@@ -406,8 +482,8 @@ function update(dt){
           const dmg=Math.round(e.atk*(0.85+Math.random()*0.3));
           tgt.hp=Math.max(0,tgt.hp-dmg);
           const idx=party.indexOf(tgt);
-          popup(PARTY_X[idx]+24,GROUND-58,'-'+dmg,'#EF7D57');
-          addFx('hit',PARTY_X[idx]+24,GROUND-50,0.33);
+          popup(partyX(idx)+24,GROUND-58,'-'+dmg,'#EF7D57');
+          addFx('hit',partyX(idx)+24,GROUND-50,0.33);
           if(tgt.hp<=0)tgt.deathT=0;
         }
       }
@@ -489,12 +565,14 @@ cv.addEventListener('pointerdown',e=>{
   if(mode==='camp'){
     if(hit([BTN.fire],p)){ tryFlare(); return; }
     const a=hit(BTN.action,p); if(a){
+      if(a.i===1){ startBattle('expedition'); return; }   // 远征
+      if(a.i===2){ startBattle('dungeon'); return; }      // 副本
+      if(a.i===3){ startBattle('expedition'); return; }   // 无尽（暂同远征）
       if(a.i===0){ // 添柴
         const add=Math.min(20, FM.cap()-S.wood);
         if(add>0){S.wood+=add;say('添柴 +'+Math.round(add));}else say('柴仓已满');
         return;
       }
-      startBattle(); return;
     }
     const u=hit(BTN.upgrade,p); if(u){u.act();return;}
   }else if(mode==='battle'){
@@ -593,7 +671,7 @@ function render(){
 
   // 队伍
   for(let i=0;i<4;i++){
-    const p=party[i],x=PARTY_X[i];
+    const p=party[i],x=partyX(i);
     let key='c_'+p.cls+'_idle',idx=Math.floor(elapsed*6)%6,skip=false;
     if(p.hp<=0&&p.deathT>=0){
       if(p.deathT>=0.90) skip=true;
@@ -608,6 +686,13 @@ function render(){
 
   // 敌人
   for(const e of enemies){
+    if(e.type==='boss'){
+      const act=e.state==='death'?'death':(e.state==='attack'?'attack':
+                 (e.state==='move'?'move':'idle'));
+      const n=BOSS_ANIM[act]||6;
+      cell('boss_'+act, Math.min(n-1,e.anim), e.x, GROUND-119, 128,128,false);
+      continue;
+    }
     const act=e.state==='death'?'death':(e.state==='attack'?'attack':'move');
     cell('e_'+e.type+'_'+act,e.anim,e.x,GROUND-e.ch+4,e.cw,e.ch,false);
     if(e.hp>0&&e.state!=='death'){
@@ -660,6 +745,16 @@ function drawHUD(){
     const th=party.reduce((s,p)=>s+p.hp,0), tm=party.reduce((s,p)=>s+p.maxhp,0);
     ctx.fillStyle='rgba(60,12,18,.85)';ctx.fillRect(16,46,LW-32,5);
     ctx.fillStyle='#EF7D57';ctx.fillRect(16,46,(LW-32)*(th/tm),5);
+    // Boss 血条
+    if(bossRef && bossRef.hp>0){
+      const bw=LW-56, bx=28, by=104;
+      ctx.fillStyle='rgba(10,12,19,.85)';ctx.fillRect(bx-2,by-10,bw+4,19);
+      text('焚木巨像'+(bossRef.phase===2?'　狂暴':'')　,bx,by-4,8,bossRef.phase===2?'#EF7D57':'#FFCD75');
+      ctx.fillStyle='#3A1620';ctx.fillRect(bx,by+1,bw,5);
+      const r=Math.max(0,bossRef.hp/bossRef.maxhp);
+      ctx.fillStyle=bossRef.phase===2?'#B13E53':'#EF7D57';
+      ctx.fillRect(bx,by+1,bw*r,5);
+    }
   }
 
   // 升级入口
@@ -710,9 +805,11 @@ function drawResult(){
   ctx.fillStyle='rgba(4,5,9,.86)';ctx.fillRect(0,0,LW,LH);
   const px=28,py=196,pw=LW-56,ph=336;
   roundRect(px,py,pw,ph,18,'rgba(18,20,32,.98)','#29366F',2);
-  text(result.wiped?'队伍全灭':'撤离成功',LW/2,py+44,20,
-       result.wiped?'#EF7D57':'#FFCD75','center',true);
-  text('抵达第 '+result.wave+' 波',LW/2,py+86,12,'#94B0C2','center');
+  const title = result.victory ? '据点已清' : (result.wiped?'队伍全灭':'撤离成功');
+  const tcol  = result.victory ? '#FFCD75' : (result.wiped?'#EF7D57':'#94B0C2');
+  text(title,LW/2,py+44,20,tcol,'center',true);
+  text(result.victory ? ('爆燃巨像倒下 · 解锁环带二')
+       : ('抵达第 '+result.wave+' 波'),LW/2,py+86,11,'#94B0C2','center');
   const rows=[['击杀',result.kills+' 只'],['金币','+'+result.gold],
               ['用时',result.time+' 秒']];
   rows.forEach((r,i)=>{
@@ -720,7 +817,7 @@ function drawResult(){
     text(r[0],px+34,y,11,'#5C6B85');
     text(r[1],px+pw-34,y,12,'#F4F4F4','right',true);
   });
-  ['再来一轮','回到火边'].forEach((lab,i)=>{
+  [result.victory?'再打一次':'再来一轮','回到火边'].forEach((lab,i)=>{
     const b=BTN.resultBtn[i];
     roundRect(b.x,b.y,b.w,b.h,14,
       i===0?'rgba(255,205,117,.95)':'rgba(51,60,87,.95)',

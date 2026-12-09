@@ -182,6 +182,34 @@ try {
   check('T2', '回到火边恢复挂机态并满血',
     back.mode === 'camp' && back.hp.every(v => v === 0), `${back.mode} ${back.hp}`);
 
+  // ---------- T2 副本与 Boss ----------
+  console.log('\n[ T2 副本 / Boss ]');
+  await s.eval(`backToCamp(); S.unlocked=1; 'ok'`);
+  await s.tapBtn('action', 2);       // 副本
+  await sleep(600);
+  const dg = await s.json(`JSON.stringify({mode, battleKind})`);
+  check('T2', '副本按钮进入 dungeon 模式',
+    dg.mode === 'battle' && dg.battleKind === 'dungeon', `kind=${dg.battleKind}`);
+
+  await s.eval(`wave=DUNGEON_WAVES+1; enemies.length=0; kills=1; 'ok'`);
+  await sleep(900);
+  const bs = await s.json(`JSON.stringify({spawned:bossSpawned,
+    has:enemies.some(e=>e.type==='boss'), hp:bossRef?bossRef.hp:0})`);
+  check('T2', '清完波次后 Boss 出现', bs.spawned && bs.has && bs.hp > 0,
+    `bossHp=${bs.hp}`);
+
+  await s.eval(`if(bossRef) bossRef.hp=bossRef.maxhp*0.4; 'ok'`);
+  await sleep(700);
+  const ph = await s.json(`bossRef?JSON.stringify({phase:bossRef.phase,spd:bossRef.spd}):'{}'`);
+  check('T2', 'Boss 半血进入二阶段', ph.phase === 2, `phase=${ph.phase}`);
+
+  await s.eval(`if(bossRef){bossRef.hp=0;bossRef.state='death';bossRef.t=0;} 'ok'`);
+  await sleep(1800);
+  const win = await s.json(`JSON.stringify({mode, result, unlocked:S.unlocked})`);
+  check('T2', '击杀 Boss 判定通关', win.mode === 'result'
+    && win.result && win.result.victory === true);
+  check('T2', '通关解锁环带二', win.unlocked >= 2, `unlocked=${win.unlocked}`);
+
   check('T1', '全程无 JS 异常', s.exceptions.length === 0,
     s.exceptions.slice(0, 2).join(' | ').slice(0, 160));
 

@@ -26,7 +26,7 @@ sys.path.insert(0, "/".join(__file__.split("/")[:-1]))
 from pixel_core import Canvas, hx, mix
 
 SS = 2                      # 超采样倍率：先画 2× 再缩小，得到像素级细节
-W, H = 32, 96
+W, H = 32, 128
 
 # 材质
 STONE_D = hx("#1E2730")
@@ -148,7 +148,7 @@ def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
 # 状态 → 文件名
 STATES = {0: "wall_full", 1: "wall_crack1", 2: "wall_crack2", 3: "wall_rubble"}
 
-TW, TH = 48, 128
+TW, TH = 48, 176
 
 
 def draw_tower(seed: int = 41) -> Canvas:
@@ -170,8 +170,8 @@ def draw_tower(seed: int = 41) -> Canvas:
             big.rect(x, y, brick_w, SS, MORTAR)
 
     # 顶檐：外扩一圈
-    big.rect(0, 0, TW * SS, 12 * SS, MORTAR)
-    big.rect(2 * SS, 2 * SS, (TW - 4) * SS, 9 * SS, STONE)
+    big.rect(0, 0, TW * SS, 14 * SS, MORTAR)
+    big.rect(2 * SS, 2 * SS, (TW - 4) * SS, 11 * SS, STONE)
     big.rect(2 * SS, 2 * SS, (TW - 4) * SS, SS, STONE_HI)
     # 垛口
     for i in range(4):
@@ -181,7 +181,7 @@ def draw_tower(seed: int = 41) -> Canvas:
         big.rect(mx, SS, mw, SS, STONE_HI)
     # 射击孔
     for i in range(3):
-        yy = int((28 + i * 26) * SS)
+        yy = int((34 + i * 34) * SS)
         big.rect(20 * SS, yy, 8 * SS, 16 * SS, MORTAR)
         big.rect(21 * SS, yy + SS, 6 * SS, 14 * SS, CRACK)
         big.rect(21 * SS, yy + SS, 6 * SS, SS, mix(CRACK, STONE, 0.3))

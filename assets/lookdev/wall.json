@@ -1,33 +1,33 @@
 {
   "segmentWidth": 32,
-  "segmentHeight": 80,
+  "segmentHeight": 96,
   "states": {
     "0": {
       "file": "wall_full.png",
       "size": [
         32,
-        80
+        96
       ]
     },
     "1": {
       "file": "wall_crack1.png",
       "size": [
         32,
-        80
+        96
       ]
     },
     "2": {
       "file": "wall_crack2.png",
       "size": [
         32,
-        80
+        96
       ]
     },
     "3": {
       "file": "wall_rubble.png",
       "size": [
         32,
-        80
+        96
       ]
     }
   },
@@ -35,7 +35,14 @@
     "file": "wall_crenel.png",
     "size": [
       32,
-      80
+      96
+    ]
+  },
+  "tower": {
+    "file": "wall_tower.png",
+    "size": [
+      48,
+      128
     ]
   }
 }

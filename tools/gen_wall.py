@@ -26,7 +26,7 @@ sys.path.insert(0, "/".join(__file__.split("/")[:-1]))
 from pixel_core import Canvas, hx, mix
 
 SS = 2                      # 超采样倍率：先画 2× 再缩小，得到像素级细节
-W, H = 32, 80
+W, H = 32, 96
 
 # 材质
 STONE_D = hx("#1E2730")
@@ -148,6 +148,57 @@ def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
 # 状态 → 文件名
 STATES = {0: "wall_full", 1: "wall_crack1", 2: "wall_crack2", 3: "wall_rubble"}
 
+TW, TH = 48, 128
+
+
+def draw_tower(seed: int = 41) -> Canvas:
+    """角楼：比墙更高更宽，带射击孔和顶檐，放在城墙一端做「要塞感」。"""
+    big = Canvas(TW * SS, TH * SS)
+    rng = np.random.default_rng(seed)
+    brick_h = 8 * SS
+    brick_w = 16 * SS
+
+    for row in range(int(TH * SS / brick_h) + 1):
+        y = row * brick_h
+        off = (row % 2) * 8 * SS
+        for bx in range(-1, 4):
+            x = int(bx * brick_w + off)
+            base = mix(STONE, STONE_L, 0.05 + rng.random() * 0.12)
+            big.rect(x + SS, y + SS, brick_w - SS, brick_h - SS, base)
+            big.rect(x + SS, y + SS, brick_w - SS, SS, STONE_L)
+            big.rect(x + SS, y + brick_h - SS, brick_w - SS, SS, STONE_D)
+            big.rect(x, y, brick_w, SS, MORTAR)
+
+    # 顶檐：外扩一圈
+    big.rect(0, 0, TW * SS, 12 * SS, MORTAR)
+    big.rect(2 * SS, 2 * SS, (TW - 4) * SS, 9 * SS, STONE)
+    big.rect(2 * SS, 2 * SS, (TW - 4) * SS, SS, STONE_HI)
+    # 垛口
+    for i in range(4):
+        mx = int(i * (TW * SS / 4) + 2 * SS)
+        mw = int(TW * SS / 4) - 3 * SS
+        big.rect(mx, SS, mw, 7 * SS, STONE)
+        big.rect(mx, SS, mw, SS, STONE_HI)
+    # 射击孔
+    for i in range(3):
+        yy = int((28 + i * 26) * SS)
+        big.rect(20 * SS, yy, 8 * SS, 16 * SS, MORTAR)
+        big.rect(21 * SS, yy + SS, 6 * SS, 14 * SS, CRACK)
+        big.rect(21 * SS, yy + SS, 6 * SS, SS, mix(CRACK, STONE, 0.3))
+    # 苔藓
+    for _ in range(10):
+        x = int(rng.integers(0, TW * SS))
+        y = int(rng.integers(0, TH * SS))
+        if big.a[y, x, 3] > 0:
+            big.ellipse(x, y, 2, 1, MOSS if rng.random() > 0.4 else MOSS_HI)
+
+    big.outline(INK)
+    from PIL import Image
+    img = big.to_image(1).resize((TW, TH), Image.NEAREST)
+    out = Canvas(TW, TH)
+    out.a = np.array(img.convert("RGBA"))
+    return out
+
 
 def build(outdir: str):
     import os
@@ -161,7 +212,10 @@ def build(outdir: str):
     # 垛口段（完好）
     cr = draw_wall(0, crenel=True, seed=31)
     cr.save(os.path.join(outdir, "wall_crenel.png"), 1)
+    tw = draw_tower()
+    tw.save(os.path.join(outdir, "wall_tower.png"), 1)
     meta["crenel"] = {"file": "wall_crenel.png", "size": [W, H]}
+    meta["tower"] = {"file": "wall_tower.png", "size": [TW, TH]}
     with open(os.path.join(outdir, "wall.json"), "w", encoding="utf-8") as fp:
         json.dump(meta, fp, ensure_ascii=False, indent=2)
     return meta
@@ -170,9 +224,11 @@ def build(outdir: str):
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "assets/lookdev"
     if "--test" in sys.argv:
-        sheet = Canvas(W * 4 + 30, H + 20, hx("#101320"))
+        sheet = Canvas(W * 4 + TW + 40, TH + 20, hx("#101320"))
         for st in range(4):
-            sheet.blit(draw_wall(st, crenel=(st == 0), seed=11 + st), 6 + st * (W + 6), 10)
+            sheet.blit(draw_wall(st, crenel=(st == 0), seed=11 + st),
+                       6 + st * (W + 6), TH - H + 10)
+        sheet.blit(draw_tower(), 6 + 4 * (W + 6), 10)
         sheet.save("/tmp/wall_test.png", 6)
         print("test -> /tmp/wall_test.png")
     else:

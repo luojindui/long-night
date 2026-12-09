@@ -115,7 +115,8 @@ def collect(asset_dir, outdir):
         A[f"wall_{wst}"] = data_uri(os.path.join(asset_dir, f"wall_{wst}.png"))
     for wst in ("full", "crack1", "crack2", "rubble", "crenel"):
         A[f"wall_{wst}"] = data_uri(os.path.join(asset_dir, f"wall_{wst}.png"))
-    for fx in ("slash", "hit", "crit", "burst", "levelup", "flare"):
+    for fx in ("slash", "hit", "crit", "burst", "levelup", "flare",
+             "wallfix", "wallshatter"):
         A[f"fx_{fx}"] = data_uri(os.path.join(asset_dir, f"fx_{fx}.png"))
     return A
 
@@ -265,8 +266,8 @@ const EDEF={ash_rat:{hp:34,atk:5,spd:36,cw:48,ch:48,gold:3},
             boss:{hp:900,atk:16,spd:30,cw:128,ch:128,gold:80}};
 const BOSS_ANIM={idle:6,move:6,attack:8,death:10};
 const DUNGEON_WAVES=3;         // 副本：3 波小怪后出 Boss
-const FXN={slash:5,hit:4,crit:6,burst:8,levelup:12,flare:10};
-const FXC={slash:64,hit:32,crit:48,burst:48,levelup:64,flare:64};
+const FXN={slash:5,hit:4,crit:6,burst:8,levelup:12,flare:10,wallfix:10,wallshatter:10};
+const FXC={slash:64,hit:32,crit:48,burst:48,levelup:64,flare:64,wallfix:32,wallshatter:64};
 
 function popup(x,y,t,c){pops.push({x,y,text:t,color:c,life:0});}
 function addFx(k,x,y,life){fx.push({k,x,y,t:0,life:life||0.45});}
@@ -390,7 +391,7 @@ function damageWall(amount){
   }
   if(wall.hp<=0 && !wall.broken){
     wall.broken=true;
-    addFx('crit', WALL_X+WALL_SEG_W*1.5, WALL_BASE_Y-WALL_H*0.5, 0.8);
+    addFx('wallshatter', WALL_X+WALL_SEG_W*1.5, WALL_BASE_Y-WALL_H*0.55, 0.8);
     say('城墙被攻破了！');
     // 正在砸墙的敌人立刻转为向角色推进
     for(const en of enemies){
@@ -403,7 +404,7 @@ function repairWall(ratio){
   if(wall.broken) return;
   wall.hp=Math.min(wall.maxhp, wall.hp+wall.maxhp*ratio);
   wall.repairT=0.45;
-  addFx('levelup', WALL_X+WALL_SEG_W*1.5, WALL_BASE_Y-WALL_H*0.4, 0.6);
+  addFx('wallfix', WALL_X+WALL_SEG_W*1.2, WALL_BASE_Y-WALL_H*0.5, 0.55);
 }
 
 function startBattle(kind){

@@ -144,9 +144,9 @@ const EDEF={ash_rat:{hp:34,atk:5,spd:36,cw:48,ch:48,gold:3},
 const BOSS_ANIM={idle:6,move:6,attack:8,death:10};
 const DUNGEON_WAVES=3;         // 副本：3 波小怪后出 Boss
 const FXN={slash:5,hit:4,crit:6,burst:8,levelup:12,flare:10,wallfix:10,wallshatter:10};
-const FXC={slash:64,hit:32,crit:48,burst:48,levelup:64,flare:64,wallfix:32,wallshatter:64};
+const FXC={slash:64,hit:32,crit:48,burst:48,levelup:64,flare:64,wallfix:128,wallshatter:64};
 
-function popup(x,y,t,c){pops.push({x,y,text:t,color:c,life:0});}
+function popup(x,y,t,c){pops.push({x:x+(Math.random()-0.5)*10,y:y-(Math.random()*8),text:t,color:c,life:0});}
 function addFx(k,x,y,life){fx.push({k,x,y,t:0,life:life||0.45});}
 function say(t){hint=t;hintT=1.6;}
 
@@ -268,7 +268,7 @@ function damageWall(amount){
   }
   if(wall.hp<=0 && !wall.broken){
     wall.broken=true;
-    addFx('wallshatter', WALL_X+WALL_SEG_W*1.5, WALL_BASE_Y-WALL_H*0.55, 0.8);
+    addFx('wallshatter', WALL_X+WALL_SEG_W*1.5, WALL_BASE_Y-WALL_H*0.55, 0.55);
     say('城墙被攻破了！');
     // 正在砸墙的敌人立刻转为向角色推进
     for(const en of enemies){
@@ -289,7 +289,7 @@ function repairWall(ratio){
 function startBattle(kind){
   battleKind=kind||'expedition';
   mode='battle'; enemies=[];fx=[];pops=[];
-  wave=1;kills=0;runGold=0;battleT=0;spawnT=0.4;
+  wave=1;kills=0;runGold=0;battleT=0;spawnT=0.4;lastWaveKills=0;
   bossSpawned=false;bossRef=null;victory=false;
   for(const p of party){p.hp=p.maxhp;p.cd=0;p.anim=-1;p.deathT=-1;p.hurtT=0;}
   atkBuffT=0; atkBuffMul=1;
@@ -300,7 +300,7 @@ function startBattle(kind){
 
 function spawnBoss(){
   const d=EDEF.boss;
-  const b={type:'boss',cw:128,ch:128,spd:d.spd,atk:d.atk,gold:d.gold,
+  const b={type:'boss',cw:128,ch:128,spd:d.spd,atk:d.atk,gold:d.gold,feetY:GROUND,
     hp:d.hp,maxhp:d.hp,x:356,y:GROUND,state:'move',t:0,anim:0,hurt:0,
     phase:1,roar:1.0};
   enemies.push(b); bossRef=b; bossSpawned=true;
@@ -347,6 +347,7 @@ function syncDbgRefs(){}
 
 let skillCdBase=0;
 let atkBuffT=0, atkBuffMul=1;
+let lastWaveKills=0;
 
 // ---- 旅人系统（GDD 第 9 章，让「灯柱」升级有实际效果）
 const TRAVELERS=[
@@ -425,8 +426,15 @@ function castSkill(i){
   if(i===1){
     atkBuffT=8; atkBuffMul=1.4;
     say('全队攻速提升');
-    for(const p of party) if(p.hp>0){
-      addFx('levelup', partyX(party.indexOf(p)), partyFeetY(party.indexOf(p))-40, 0.6);
+    for(let pi=0;pi<4;pi++){
+      if(party[pi].hp>0){
+        // 小火星而不是大十字
+        for(let k=0;k<5;k++){
+          fx.push({k:'debris', x:partyX(pi)+24+(Math.random()-0.5)*18,
+                   y:partyFeetY(pi)-46-Math.random()*10, t:0, life:0.6,
+                   vx:(Math.random()-0.5)*20, vy:-Math.random()*30-10});
+        }
+      }
     }
     return;
   }
@@ -496,8 +504,10 @@ function update(dt){
   }else if(spawnT<=0&&aliveN<4&&!(battleKind==='dungeon'&&wave>DUNGEON_WAVES)){
     spawn(); spawnT=Math.max(0.7,1.9-wave*0.08);
   }
-  if(kills>0&&kills%4===0&&!enemies.some(e=>e.state!=='death')){
-    wave++;
+  // 波数推进：每清除 4 只进一波，且只在「刚清完」那一刻触发一次
+  const aliveNow=enemies.filter(e=>e.state!=='death').length;
+  if(aliveNow===0 && kills>=wave*4 && lastWaveKills!==kills){
+    lastWaveKills=kills; wave++;
     if(battleKind==='dungeon'&&wave===DUNGEON_WAVES+1) say('据点守卫出现');
   }
 
@@ -943,7 +953,7 @@ function render(){
     if(e.yOff){ ctx.save(); ctx.globalAlpha=0.75;
       cell('e_'+e.type+'_'+act,e.anim,e.x,GROUND-e.ch+4+e.yOff,e.cw,e.ch,false);
       ctx.restore(); }
-    else cell('e_'+e.type+'_'+act,e.anim,e.x,GROUND-e.ch+4,e.cw,e.ch,false);
+    else cell('e_'+e.type+'_'+act,e.anim,e.x,e.feetY-e.ch+4,e.cw,e.ch,false);
     if(e.hp>0&&e.state!=='death'){
       const bw=e.cw*0.62,bx=e.x+(e.cw-bw)/2,by=e.feetY-e.ch-6;
       ctx.fillStyle='rgba(10,12,19,.85)';ctx.fillRect(bx-1,by-1,bw+2,4);
@@ -955,7 +965,7 @@ function render(){
   for(const f of fx) if(f.k==='debris'){
     ctx.save();
     ctx.globalAlpha=Math.max(0,1-f.t/f.life);
-    ctx.fillStyle='#6B7A8C';
+    ctx.fillStyle='#7A7468';
     ctx.fillRect(Math.round(f.x),Math.round(f.y),2,2);
     ctx.restore();
   }
@@ -964,8 +974,9 @@ function render(){
   ctx.save();ctx.globalCompositeOperation='lighter';
   for(const f of fx){
     const cw=FXC[f.k];
+    const ch=(f.k==='wallfix')?128:cw;   // 修墙特效是竖长条
     const idx=Math.min(FXN[f.k]-1,Math.floor(f.t/f.life*FXN[f.k]));
-    cell('fx_'+f.k,idx,f.x-cw/2,f.y-cw/2,cw,cw,false,0.95);
+    cell('fx_'+f.k,idx,f.x-cw/2,f.y-ch/2,cw,ch,false,0.95);
   }
   ctx.restore();
 

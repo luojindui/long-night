@@ -85,7 +85,7 @@ def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
             big.rect(0, yy * SS, W * SS, SS, STONE if yy > MERLON_H - base_h + 1 else STONE_L)
         big.rect(0, (MERLON_H - base_h) * SS, W * SS, SS, STONE_HI)
         # 垛（merlon）：两座，中间与两侧留空
-        merlons = [(0, 11), (17, 15)]      # (x0, width) 1x 坐标
+        merlons = [(0, 12), (19, 13)]      # 缺口更宽，垛更明显
         for mx, mw in merlons:
             x0, w0 = mx * SS, mw * SS
             top = (MERLON_H - base_h - 11) * SS   # 垛顶
@@ -98,13 +98,13 @@ def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
             if mx % 2 == 0:
                 big.rect(x0 + 2 * SS, top, SS, SS, MOSS)
 
-    # ---------- 底部加厚（batter）
-    for k in range(10):
+    # ---------- 底部加厚（batter）：把最底部几行整体外扩，形成梯形基座
+    for k in range(7):
         y = (H - 1 - k) * SS
-        extra = max(0, (10 - k) // 4)     # 越往下越宽
-        if extra:
-            big.rect(0, y, extra * SS, SS, STONE_D)
-            big.rect((W - extra) * SS, y, extra * SS, SS, STONE_D)
+        extra = (7 - k) // 2 + 1          # 1..4 px
+        for xx in range(0, extra * SS):
+            big.rect(xx, y, SS, SS, STONE_D if xx < extra * SS - SS else STONE)
+            big.rect(W * SS - SS - xx, y, SS, SS, STONE_D if xx < extra * SS - SS else STONE)
 
     # ---------- 墙根压暗
     for k in range(14):

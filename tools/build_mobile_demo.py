@@ -235,10 +235,10 @@ const CLASSES=['guard','lantern','blade','spark'];
 // back:true 的画在后面且更暗（空气透视），不缩放（像素画非整数缩放会糊）
 // 角色站位：x + 脚底相对台面前缘的偏移（dy 越负=越靠后=越远）
 const PARTY_POS=[
-  {x:44,  dy:-16},   // 守火者  中后
-  {x:90,  dy: -6},   // 提灯者  中
-  {x:136, dy:-20},   // 燃刃    后
-  {x:180, dy: -2},   // 流萤    前
+  {x:60,  dy:-16},   // 守火者  中后（避开 x0..48 的篝火）
+  {x:100, dy: -6},   // 提灯者  中
+  {x:140, dy:-20},   // 燃刃    后
+  {x:178, dy: -2},   // 流萤    前
 ];
 const PARTY_POS_BOSS=[
   {x:44,  dy:-16},
@@ -406,7 +406,9 @@ function damageWall(amount){
 }
 function repairWall(ratio){
   if(wall.broken) return;
-  wall.hp=Math.min(wall.maxhp, wall.hp+wall.maxhp*ratio);
+  const target=Math.min(wall.maxhp, wall.hp+wall.maxhp*ratio);
+  // 不瞬间跳变：记录目标值，由 update 里的 repairT 逐帧补上去
+  wall.repairTarget=target;
   wall.repairT=0.45;
   addFx('wallfix', WALL_X+WALL_SEG_W*1.2, WALL_BASE_Y-WALL_H*0.5, 0.55);
 }
@@ -519,7 +521,7 @@ function spawn(){
   const type=elite?'ember_hound':'ash_rat';
   const d=EDEF[type], sc=1+(wave-1)*0.30;
   enemies.push({type,cw:d.cw,ch:d.ch,spd:d.spd,atk:d.atk,gold:d.gold,
-    hp:d.hp*sc,maxhp:d.hp*sc,x:352+Math.random()*26,
+    hp:d.hp*sc,maxhp:d.hp*sc,x:360+d.cw*0.5,
     feetY: ARENA_FRONT_Y - 4 - Math.random()*26,   // 脚底落在台面上（随机纵深）
     state:'move',t:0,anim:0,hurt:0});
 }
@@ -635,7 +637,7 @@ function update(dt){
       if(alive.length&&alive[0].x<340){
         const tgt=alive[0], crit=Math.random()<0.18;
         const dmg=Math.round(p.atk*(crit?2:1)*(0.9+Math.random()*0.2));
-        tgt.hp-=dmg;tgt.hurt=0.18;p.cd=p.cdMax;p.anim=0;
+        tgt.hp-=dmg;tgt.hurt=0.18;p.cd=p.cdMax*(atkBuffT>0?1/atkBuffMul:1);p.anim=0;
         addFx(crit?'crit':'hit',tgt.x+tgt.cw*0.3,GROUND-tgt.ch*0.6,crit?0.5:0.33);
         popup(tgt.x+tgt.cw*0.5,GROUND-tgt.ch*0.75,dmg,crit?'#FFCD75':'#F4F4F4');
         if(tgt.hp<=0&&tgt.state!=='death'){
@@ -651,13 +653,33 @@ function update(dt){
 
     // ---- Boss 专用 AI ----
     if(e.type==='boss'){
-      if(e.roar>0){ e.roar-=dt; e.anim=Math.floor(e.t*6)%6; continue; }
-      // 二阶段：HP 低于 50% → 狂暴
-      if(e.phase===1 && e.hp < e.maxhp*0.5){
+      // 二阶段判定：不受城墙状态影响
+      if(e.phase===1 && e.hp < e.maxhp*0.5 && e.state!=='death'){
         e.phase=2; e.spd*=1.4; e.roar=1.0;
         say('焚木巨像 狂暴了！');
-        addFx('crit', e.x+e.cw/2, GROUND-70, 0.7);
+        addFx('crit', e.x+e.cw/2, e.feetY-70, 0.7);
       }
+      // 城墙未破时，Boss 同样必须先砸墙（C1）
+      if(!wall.broken && e.state!=='death'){
+        if(e.roar>0){ e.roar-=dt; e.anim=Math.floor(e.t*6)%6; continue; }
+        if(e.state==='move'){
+          e.x-=e.spd*dt; e.anim=Math.floor(e.t*6)%6;
+          if(e.x <= WALL_X+WALL_SEG_N*WALL_SEG_W - e.cw*0.55){
+            e.state='attack_wall'; e.t=0;
+          }
+        }else if(e.state==='attack_wall'){
+          e.anim=Math.floor(e.t*7)%8;
+          if(e.t>2.2){
+            e.t=0;
+            damageWall(WALL_DMG.boss);
+            popup(WALL_X+WALL_SEG_W*1.5, WALL_BASE_Y-WALL_H*0.62, '-'+WALL_DMG.boss, '#B13E53');
+            addFx('hit', WALL_X+WALL_SEG_W*1.5, WALL_BASE_Y-WALL_H*0.5, 0.35);
+          }
+        }
+        continue;
+      }
+      if(wall.broken && e.state==='attack_wall'){ e.state='move'; e.t=0; }
+      if(e.roar>0){ e.roar-=dt; e.anim=Math.floor(e.t*6)%6; continue; }
       if(e.state==='death'){
         e.anim=Math.min(9,Math.floor(e.t*7));
         if(e.t>1.2){ e.dead=true; endBattle(false); }
@@ -681,7 +703,7 @@ function update(dt){
               tgt.hp=Math.max(0,tgt.hp-dmg);
               tgt.hurtT=0.22;
               const idx=party.indexOf(tgt);
-              popup(partyX(idx)+24,GROUND-58+partyPos(idx).y,'-'+dmg,'#EF7D57');
+              popup(partyX(idx)+24,partyFeetY(idx)-58,'-'+dmg,'#EF7D57');
               addFx('hit',partyX(idx)+24,GROUND-50,0.33);
               if(tgt.hp<=0)tgt.deathT=0;
             }
@@ -722,8 +744,8 @@ function update(dt){
           tgt.hp=Math.max(0,tgt.hp-dmg);
           tgt.hurtT=0.22;
           const idx=party.indexOf(tgt);
-          popup(partyX(idx)+24,GROUND-58+partyPos(idx).y,'-'+dmg,'#EF7D57');
-          addFx('hit',partyX(idx)+24,GROUND-50+partyPos(idx).y,0.33);
+          popup(partyX(idx)+24,partyFeetY(idx)-58,'-'+dmg,'#EF7D57');
+          addFx('hit',partyX(idx)+24,partyFeetY(idx)-50,0.33);
           if(tgt.hp<=0)tgt.deathT=0;
         }
       }
@@ -741,8 +763,14 @@ function update(dt){
   for(let i=0;i<3;i++) if(wall.hitFlash[i]>0) wall.hitFlash[i]-=dt;
   if(wall.shield>0) wall.shield-=dt;
   if(atkBuffT>0) atkBuffT-=dt;
-  if(wall.repairT>0) wall.repairT-=dt;
-  // 碎石粒子
+  if(wall.repairT>0){
+    wall.repairT-=dt;
+    if(wall.repairTarget!==undefined && wall.hp<wall.repairTarget){
+      const step=(wall.repairTarget-wall.hp)*Math.min(1,dt*8);
+      wall.hp=Math.min(wall.repairTarget, wall.hp+Math.max(1,step));
+    }
+  }
+  // 碎石粒子物理
   for(const f of fx) if(f.k==='debris'){ f.vy+=180*dt; f.x+=f.vx*dt; f.y+=f.vy*dt; }
 
   for(const f of fx) f.t+=dt;
@@ -1044,10 +1072,19 @@ function render(){
       ctx.restore(); }
     else cell('e_'+e.type+'_'+act,e.anim,e.x,GROUND-e.ch+4,e.cw,e.ch,false);
     if(e.hp>0&&e.state!=='death'){
-      const bw=e.cw*0.62,bx=e.x+(e.cw-bw)/2,by=e.feetY-e.ch-2;
+      const bw=e.cw*0.62,bx=e.x+(e.cw-bw)/2,by=e.feetY-e.ch-6;
       ctx.fillStyle='rgba(10,12,19,.85)';ctx.fillRect(bx-1,by-1,bw+2,4);
       ctx.fillStyle='#B13E53';ctx.fillRect(bx,by,bw*Math.max(0,e.hp/e.maxhp),2.5);
     }
+  }
+
+  // 碎石（直接绘制，不走 fx 图集）
+  for(const f of fx) if(f.k==='debris'){
+    ctx.save();
+    ctx.globalAlpha=Math.max(0,1-f.t/f.life);
+    ctx.fillStyle='#6B7A8C';
+    ctx.fillRect(Math.round(f.x),Math.round(f.y),2,2);
+    ctx.restore();
   }
 
   // 特效
@@ -1176,7 +1213,7 @@ function drawHUD(){
       text(S_LABELS[b.i],b.x+b.w/2,b.y+b.h/2,14,
         ready?(b.i===3?'#FFCD75':'#F4F4F4'):'#4A5468','center',true);
     }
-    text('撤退',LW-46,660,10,'#8A94AC','center');
+    text('撤退（结算）',LW-52,660,9,'#8A94AC','center');
   }
 
   if(hintT>0){

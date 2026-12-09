@@ -77,21 +77,26 @@ def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
             big.rect(x + SS, y + brick_h * SS - SS, brick_w * SS - SS, SS, STONE_D)  # 下缘阴影
             big.rect(x, y, brick_w * SS, SS, MORTAR)                      # 灰缝
 
-    # ---------- 垛口区
+    # ---------- 垛口区：垛与缺口交替，缺口必须**透明**（能看到天空）
     if crenel:
-        # 垛口底座（一道横向石带）
-        big.rect(0, 0, W * SS, MERLON_H * SS, MORTAR)
-        big.rect(0, SS, W * SS, (MERLON_H - 2) * SS, STONE)
-        big.rect(0, SS, W * SS, SS, STONE_HI)          # 顶面受光
-        big.rect(0, (MERLON_H - 2) * SS, W * SS, SS, STONE_D)
-        # 两个齿（merlon），中间留缺口
-        for mx, mw in ((1, 12), (18, 13)):
-            x0 = mx * SS
-            w0 = mw * SS
-            big.rect(x0, 0, w0, (MERLON_H - 3) * SS, STONE)
-            big.rect(x0, 0, w0, SS, STONE_HI)          # 齿顶受光
-            big.rect(x0, SS, SS, (MERLON_H - 3) * SS, STONE_L)   # 左缘受光
-            big.rect(x0 + w0 - SS, SS, SS, (MERLON_H - 3) * SS, STONE_D)  # 右缘阴影
+        # 先铺一道横向石带（垛口底座）
+        base_h = 5
+        for yy in range(MERLON_H - base_h, MERLON_H):
+            big.rect(0, yy * SS, W * SS, SS, STONE if yy > MERLON_H - base_h + 1 else STONE_L)
+        big.rect(0, (MERLON_H - base_h) * SS, W * SS, SS, STONE_HI)
+        # 垛（merlon）：两座，中间与两侧留空
+        merlons = [(0, 11), (17, 15)]      # (x0, width) 1x 坐标
+        for mx, mw in merlons:
+            x0, w0 = mx * SS, mw * SS
+            top = (MERLON_H - base_h - 11) * SS   # 垛顶
+            hgt = MERLON_H * SS - top
+            big.rect(x0, top, w0, hgt, STONE)
+            big.rect(x0, top, w0, SS, STONE_HI)            # 垛顶受光
+            big.rect(x0, top, SS, hgt, STONE_L)            # 左缘受光
+            big.rect(x0 + w0 - SS, top, SS, hgt, STONE_D)  # 右缘阴影
+            # 垛顶撒一点苔
+            if mx % 2 == 0:
+                big.rect(x0 + 2 * SS, top, SS, SS, MOSS)
 
     # ---------- 底部加厚（batter）
     for k in range(10):

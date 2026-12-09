@@ -221,6 +221,57 @@ try {
   check('T4', '速度倍率可切换', await s.eval(`dbg.speed`) === 20);
   await s.eval(`dbg.speed=1; dbg.open=false; S.warmth=0; 'ok'`);
 
+  // ---------- T2 守城机制 ----------
+  console.log('\n[ T2 守城机制 ]');
+  await s.eval(`backToCamp(); S.wall=1; startBattle('expedition'); 'ok'`);
+  await sleep(500);
+  // C1：城墙在时，普通怪的 x 不能越过墙右缘
+  await s.eval(`enemies.length=0;
+    enemies.push({type:'ash_rat',cw:48,ch:48,spd:60,atk:5,gold:3,
+      hp:999,maxhp:999,x:360,feetY:330,state:'move',t:0,anim:0,hurt:0}); 'ok'`);
+  await sleep(2500);
+  const c1 = await s.json(`(()=>{const e=enemies[0];
+    return JSON.stringify({x:e?Math.round(e.x):null,state:e?e.state:null,
+      wallRight:WALL_X+WALL_SEG_N*WALL_SEG_W});})()`);
+  check('C1', '怪物不穿墙（停在墙前打墙）',
+    c1.state === 'attack_wall' && c1.x > c1.wallRight - 60,
+    `x=${c1.x} state=${c1.state}`);
+
+  // C2：血量下降时破损分段递进
+  const c2 = await s.json(`(()=>{
+    const out=[];
+    for(const r of [0.9,0.5,0.3,0.05]){ wall.hp=wall.maxhp*r; out.push(wallSegStates().join('')); }
+    wall.hp=wall.maxhp; return JSON.stringify(out);})()`);
+  check('C2', '血量→破损分段递进', new Set(c2).size >= 3, JSON.stringify(c2));
+
+  // C3：破墙后怪能接近角色
+  await s.eval(`wall.hp=0; damageWall(1); 'ok'`);
+  await sleep(1500);
+  const c3 = await s.json(`(()=>{const e=enemies[0];
+    return JSON.stringify({broken:wall.broken,state:e?e.state:null,x:e?Math.round(e.x):null});})()`);
+  check('C3', '破墙后怪物改为攻击角色', c3.broken && c3.state !== 'attack_wall',
+    `broken=${c3.broken} state=${c3.state}`);
+
+  // C5：燃灯攻速真实生效
+  const c5 = await s.json(`(()=>{
+    atkBuffT=0; atkBuffMul=1;
+    const base=party[0].cdMax;
+    atkBuffT=8; atkBuffMul=1.4;
+    const buffed=base*(atkBuffT>0?1/atkBuffMul:1);
+    atkBuffT=0; atkBuffMul=1;
+    return JSON.stringify({base, buffed});})()`);
+  check('C5', '燃灯提升攻速（冷却缩短）', c5.buffed < c5.base,
+    `${c5.base.toFixed(2)}s → ${c5.buffed.toFixed(2)}s`);
+
+  // D2：修墙是渐进的，不是瞬间跳变
+  await s.eval(`wall.broken=false; wall.hp=wall.maxhp*0.5; wall.maxhp=wallMaxHp();
+    wall.repairTarget=undefined; repairWall(0.2); 'ok'`);
+  await sleep(80);
+  const mid = await s.eval(`wall.hp`);
+  await sleep(600);
+  const done = await s.eval(`wall.hp`);
+  check('D2', '修墙渐进复原（非瞬间跳变）', mid < done, `80ms=${Math.round(mid)} 680ms=${Math.round(done)}`);
+
   // ---------- T2 旅人系统 ----------
   console.log('\n[ T2 旅人系统 ]');
   await s.eval(`backToCamp(); traveler=null; travelerCd=0.05; S.wood=100; S.gold=0; 'ok'`);

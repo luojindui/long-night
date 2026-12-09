@@ -91,7 +91,7 @@ def collect(asset_dir, outdir):
     os.remove(tmp)
 
     for cls in ("guard", "lantern", "blade", "spark"):
-        for act in ("idle", "attack", "death"):
+        for act in ("idle", "attack", "death", "hurt"):
             A[f"c_{cls}_{act}"] = data_uri(
                 os.path.join(asset_dir, f"char_{cls}_{act}.png"))
     for name in ("ash_rat", "ember_hound"):
@@ -214,9 +214,23 @@ let enemies=[],fx=[],pops=[],
     offlineReport=null;
 
 const CLASSES=['guard','lantern','blade','spark'];
-const PARTY_X=[150,188,226,264];
-const PARTY_X_BOSS=[88,120,152,184];   // Boss 战：队伍左收，右侧留给 128px 的 Boss
-function partyX(i){ return (typeof bossRef!=='undefined'&&bossRef)?PARTY_X_BOSS[i]:PARTY_X[i]; }
+// 队形：前排 2 人踩地平线，后排 2 人抬高 20px 并压暗，形成纵深
+// back:true 的画在后面且更暗（空气透视），不缩放（像素画非整数缩放会糊）
+const PARTY_POS=[
+  {x:96,  y:0,   back:false},   // 守火者 前排
+  {x:110, y:-26, back:true },   // 提灯者 后排（抬高、略靠右=更远）
+  {x:154, y:0,   back:false},   // 燃刃   前排
+  {x:168, y:-26, back:true },   // 流萤   后排
+];
+const PARTY_POS_BOSS=[
+  {x:46,  y:0,   back:false},
+  {x:60,  y:-26, back:true },
+  {x:104, y:0,   back:false},
+  {x:118, y:-26, back:true },
+];
+function partyPos(i){ return (typeof bossRef!=='undefined'&&bossRef)?PARTY_POS_BOSS[i]:PARTY_POS[i]; }
+function partyX(i){ return partyPos(i).x; }
+const DRAW_ORDER=[1,3,0,2];   // 先画后排，再画前排
 const party=[
   {cls:'guard',hp:120,maxhp:120,atk:9,cd:0,cdMax:1.15,anim:-1,deathT:-1},
   {cls:'lantern',hp:90,maxhp:90,atk:6,cd:0,cdMax:1.35,anim:-1,deathT:-1},
@@ -319,7 +333,7 @@ function startBattle(kind){
   mode='battle'; enemies=[];fx=[];pops=[];
   wave=1;kills=0;runGold=0;battleT=0;spawnT=0.4;
   bossSpawned=false;bossRef=null;victory=false;
-  for(const p of party){p.hp=p.maxhp;p.cd=0;p.anim=-1;p.deathT=-1;}
+  for(const p of party){p.hp=p.maxhp;p.cd=0;p.anim=-1;p.deathT=-1;p.hurtT=0;}
   say(battleKind==='dungeon'?'攻打据点':'远征开始');
 }
 
@@ -378,6 +392,7 @@ function spawn(){
   const d=EDEF[type], sc=1+(wave-1)*0.30;
   enemies.push({type,cw:d.cw,ch:d.ch,spd:d.spd,atk:d.atk,gold:d.gold,
     hp:d.hp*sc,maxhp:d.hp*sc,x:380+Math.random()*50,y:GROUND,
+    yOff: Math.random()<0.45 ? -18 : 0,       // 部分敌人靠后，形成纵深
     state:'move',t:0,anim:0,hurt:0});
 }
 function castSkill(i){
@@ -409,6 +424,7 @@ function update(dt){
 
   idleTick(dt*dbg.speed);             // 挂机产出（调试模式可加速）
 
+  for(const p of party){ if(p.hurtT>0) p.hurtT-=dt; }
   if(mode==='camp'){
     for(const p of party) p.hp=Math.min(p.maxhp,p.hp+3*dt);
     return;
@@ -482,8 +498,9 @@ function update(dt){
             for(const tgt of tgtList){
               const dmg=Math.round(e.atk*(0.8+Math.random()*0.4)*(hitAll?0.65:1));
               tgt.hp=Math.max(0,tgt.hp-dmg);
+              tgt.hurtT=0.22;
               const idx=party.indexOf(tgt);
-              popup(partyX(idx)+24,GROUND-58,'-'+dmg,'#EF7D57');
+              popup(partyX(idx)+24,GROUND-58+partyPos(idx).y,'-'+dmg,'#EF7D57');
               addFx('hit',partyX(idx)+24,GROUND-50,0.33);
               if(tgt.hp<=0)tgt.deathT=0;
             }
@@ -506,9 +523,10 @@ function update(dt){
           const tgt=alive[alive.length-1];
           const dmg=Math.round(e.atk*(0.85+Math.random()*0.3));
           tgt.hp=Math.max(0,tgt.hp-dmg);
+          tgt.hurtT=0.22;
           const idx=party.indexOf(tgt);
-          popup(partyX(idx)+24,GROUND-58,'-'+dmg,'#EF7D57');
-          addFx('hit',partyX(idx)+24,GROUND-50,0.33);
+          popup(partyX(idx)+24,GROUND-58+partyPos(idx).y,'-'+dmg,'#EF7D57');
+          addFx('hit',partyX(idx)+24,GROUND-50+partyPos(idx).y,0.33);
           if(tgt.hp<=0)tgt.deathT=0;
         }
       }
@@ -715,16 +733,29 @@ function render(){
     text('点燃',FIRE_X+24,GROUND-92+bob,10,'#FFCD75','center',true);
   }
 
-  // 队伍
-  for(let i=0;i<4;i++){
-    const p=party[i],x=partyX(i);
-    let key='c_'+p.cls+'_idle',idx=Math.floor(elapsed*6)%6,skip=false;
+  // 队伍（按纵深顺序绘制：后排先画）
+  for(const i of DRAW_ORDER){
+    const p=party[i], pos=partyPos(i), x=pos.x;
+    // 攻击时向敌人方向前冲 3px，受击时后退
+    const lunge = p.anim>=0 ? Math.sin(Math.min(1,p.anim/5)*Math.PI)*3 : 0;
+    const recoil = p.hurtT>0 ? -Math.sin(p.hurtT/0.22*Math.PI)*2 : 0;
+    const dx = Math.round(lunge+recoil);
+    let key='c_'+p.cls+'_idle',idx=Math.floor(elapsed*6+i)%6,skip=false;
     if(p.hp<=0&&p.deathT>=0){
       if(p.deathT>=0.90) skip=true;
       else{key='c_'+p.cls+'_death';idx=Math.min(7,Math.floor(p.deathT*9));}
-    }else if(p.anim>=0){key='c_'+p.cls+'_attack';idx=Math.min(5,Math.floor(p.anim));}
-    if(!skip) cell(key,idx,x,GROUND-45,48,48,false);
-    const bw=26,bx=x+11,by=GROUND-56;
+    }else if(p.hurtT>0){
+      key='c_'+p.cls+'_hurt'; idx=Math.min(2,Math.floor((0.22-p.hurtT)/0.22*3));
+    }else if(p.anim>=0){
+      key='c_'+p.cls+'_attack'; idx=Math.min(5,Math.floor(p.anim));
+    }
+    if(!skip){
+      if(pos.back){ ctx.save(); ctx.globalAlpha=0.72;
+        cell(key,idx,x+dx,GROUND-45+pos.y,48,48,false); ctx.restore(); }
+      else cell(key,idx,x+dx,GROUND-45+pos.y,48,48,false);
+    }
+    // 血条
+    const bw=24,bx=x+12,by=GROUND-56+pos.y;
     ctx.fillStyle='rgba(10,12,19,.85)';ctx.fillRect(bx-1,by-1,bw+2,4);
     ctx.fillStyle=p.hp>p.maxhp*0.35?'#38B764':'#EF7D57';
     ctx.fillRect(bx,by,bw*(p.hp/p.maxhp),2.5);
@@ -740,7 +771,10 @@ function render(){
       continue;
     }
     const act=e.state==='death'?'death':(e.state==='attack'?'attack':'move');
-    cell('e_'+e.type+'_'+act,e.anim,e.x,GROUND-e.ch+4,e.cw,e.ch,false);
+    if(e.yOff){ ctx.save(); ctx.globalAlpha=0.75;
+      cell('e_'+e.type+'_'+act,e.anim,e.x,GROUND-e.ch+4+e.yOff,e.cw,e.ch,false);
+      ctx.restore(); }
+    else cell('e_'+e.type+'_'+act,e.anim,e.x,GROUND-e.ch+4,e.cw,e.ch,false);
     if(e.hp>0&&e.state!=='death'){
       const bw=e.cw*0.62,bx=e.x+(e.cw-bw)/2,by=GROUND-e.ch-4;
       ctx.fillStyle='rgba(10,12,19,.85)';ctx.fillRect(bx-1,by-1,bw+2,4);

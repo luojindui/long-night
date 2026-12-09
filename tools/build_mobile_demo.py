@@ -255,9 +255,9 @@ const party=[
 const WALL_SEG_N=3, WALL_SEG_W=32, WALL_H=128;
 const WALL_X=212;                       // 城墙左缘
 // 台面在屏幕上的范围：arena 图内 backY=214 / frontY=292，贴到 BAND_Y=52
-const ARENA_BACK_Y = BAND_Y + 214;      // 266
-const ARENA_FRONT_Y = BAND_Y + 292;     // 344
-const WALL_BASE_Y = ARENA_BACK_Y + 62;  // 城墙站在台面中后段 (328)
+const ARENA_BACK_Y = BAND_Y + 150;      // 202
+const ARENA_FRONT_Y = BAND_Y + 300;     // 352
+const WALL_BASE_Y = ARENA_FRONT_Y - 24; // 城墙站在台面中前段 (328)
 const WALL_BASE_HP=1000;
 const WALL_DMG={ash_rat:20, twig_walker:25, ember_hound:45, tree_shade:50, boss:120};
 const EDEF={ash_rat:{hp:34,atk:5,spd:36,cw:48,ch:48,gold:3},
@@ -473,7 +473,7 @@ function spawn(){
   const type=elite?'ember_hound':'ash_rat';
   const d=EDEF[type], sc=1+(wave-1)*0.30;
   enemies.push({type,cw:d.cw,ch:d.ch,spd:d.spd,atk:d.atk,gold:d.gold,
-    hp:d.hp*sc,maxhp:d.hp*sc,x:380+Math.random()*50,
+    hp:d.hp*sc,maxhp:d.hp*sc,x:352+Math.random()*26,
     feetY: ARENA_FRONT_Y - 4 - Math.random()*26,   // 脚底落在台面上（随机纵深）
     state:'move',t:0,anim:0,hurt:0});
 }
@@ -642,7 +642,7 @@ function update(dt){
     const wallFrontX = WALL_X + WALL_SEG_N*WALL_SEG_W;   // 308
     if(e.state==='move'){
       e.x-=e.spd*dt; e.anim=Math.floor(e.t*8)%4;
-      if(!wall.broken && e.x <= wallFrontX - e.cw*0.35){
+      if(!wall.broken && e.x <= wallFrontX + 6){
         e.state='attack_wall'; e.t=0;
       }else if(wall.broken && e.x <= 280){
         e.state='attack'; e.t=0;

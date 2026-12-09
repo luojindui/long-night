@@ -23,10 +23,10 @@ from pixel_core import C, Canvas, hx, mix, wrapfbm
 W, H = 360, 360
 
 # 台面几何（相对本图顶部）
-BACK_Y = 214          # 后缘 y
-FRONT_Y = 292         # 前缘 y
-BACK_L, BACK_R = 36, 324
-FRONT_L, FRONT_R = -14, 374
+BACK_Y = 150          # 后缘 y
+FRONT_Y = 300         # 前缘 y
+BACK_L, BACK_R = 18, 342
+FRONT_L, FRONT_R = -22, 382
 RIM = 5               # 后缘边框厚度
 THICK = 10            # 台体厚度
 
@@ -75,7 +75,7 @@ def draw_arena(seed: int = 17) -> Canvas:
     arr = crop.a.copy()
     arr[..., :3] = (arr[..., :3].astype(np.float32) * 0.62).astype(np.uint8)
     dark.a = arr
-    c.blit(dark, 0, BACK_Y - 292)     # 让树根接近 BACK_Y
+    c.blit(dark, 0, BACK_Y - 296)     # 让树根接近 BACK_Y
 
     # ---------------------------------------------------------- 台面（梯形）
     for y in range(BACK_Y, FRONT_Y + 1):

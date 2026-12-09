@@ -102,9 +102,11 @@ def far_layer(seed: int = 3) -> Canvas:
             c.put(x + 1, y, hx("#94B0C2"))
             c.put(x, y + 1, hx("#94B0C2"))
 
-    # 远山两重，远处偏亮（夜间雾气），近处更黑
-    ridge(c, W_FAR, 296, 26, hx("#1A1F2E"), seed=seed + 11, rim=hx("#252B3D"))
-    ridge(c, W_FAR, 312, 18, hx("#12151F"), seed=seed + 23, rim=hx("#1E2330"))
+    # 远山两重，**靠明度差分层，不画脊线高光**
+    # 之前画了 rim 高光，但山体颜色和天空几乎一样，结果只剩一条亮线浮在夜空里，
+    # 看起来就是莫名其妙的"光圈"。改成让山体本身比天空略亮（空气透视）。
+    ridge(c, W_FAR, 300, 24, hx("#31344A"), seed=seed + 11)
+    ridge(c, W_FAR, 316, 16, hx("#232636"), seed=seed + 23)
     return c
 
 

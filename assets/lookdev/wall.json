@@ -37,12 +37,5 @@
       32,
       128
     ]
-  },
-  "tower": {
-    "file": "wall_tower.png",
-    "size": [
-      48,
-      176
-    ]
   }
 }

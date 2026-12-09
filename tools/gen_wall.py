@@ -28,6 +28,8 @@ from pixel_core import Canvas, hx, mix
 SS = 2                      # 超采样倍率：先画 2× 再缩小，得到像素级细节
 W, H = 32, 128
 
+STATES = {0: "wall_full", 1: "wall_crack1", 2: "wall_crack2", 3: "wall_rubble"}
+
 # 材质
 STONE_D = hx("#1E2730")
 STONE = hx("#2F3B48")
@@ -46,156 +48,117 @@ def _brick_offsets(row: int) -> int:
 
 
 def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
-    """state: 0 完好 / 1 轻损 / 2 重损 / 3 濒塌"""
+    """城墙段 32×128。
+
+    造型要点：
+      * 顶部垛口（merlon）占 16px，明显可辨 —— 这是「城墙」和「砖墙」的分界
+      * 底部加厚（batter）：越靠下越宽 1~2px，有受力感
+      * 石层错缝 + 每层明暗微差，避免死板
+      * 墙根压暗 + 苔藓
+    """
     big = Canvas(W * SS, H * SS)
     rng = np.random.default_rng(seed)
 
-    # ---- 墙体：逐层砖块（画在 2× 画布上）
-    brick_h = 8 * SS
-    brick_w = 16 * SS
-    top_y = 10 * SS if crenel else 2 * SS
-    for row in range(int((H * SS - top_y) / brick_h) + 1):
-        y = top_y + row * brick_h
-        off = _brick_offsets(row) * SS
+    MERLON_H = 16          # 垛口区高度（1x 像素）
+    brick_h = 10
+    brick_w = 16
+
+    # ---------- 墙身（从垛口下沿到底）
+    body_top = MERLON_H if crenel else 0
+    rows = int((H - body_top) / brick_h) + 1
+    for row in range(rows):
+        y = (body_top + row * brick_h) * SS
+        off = (row % 2) * (brick_w // 2) * SS
         for bx in range(-1, 4):
-            x = int(bx * brick_w + off)
-            # 砖块底色带轻微随机
-            base = mix(STONE, STONE_L, 0.05 + rng.random() * 0.12)
-            big.rect(x + SS, y + SS, brick_w - SS, brick_h - SS, base)
-            # 上缘受光
-            big.rect(x + SS, y + SS, brick_w - SS, SS, STONE_L)
-            # 下缘压暗
-            big.rect(x + SS, y + brick_h - SS, brick_w - SS, SS, STONE_D)
-            # 灰缝
-            big.rect(x, y, brick_w, SS, MORTAR)
+            x = int(bx * brick_w * SS + off)
+            base = mix(STONE, STONE_L, 0.04 + rng.random() * 0.14)
+            big.rect(x + SS, y + SS, brick_w * SS - SS, brick_h * SS - SS, base)
+            big.rect(x + SS, y + SS, brick_w * SS - SS, SS, STONE_L)      # 上缘受光
+            big.rect(x + SS, y + brick_h * SS - SS, brick_w * SS - SS, SS, STONE_D)  # 下缘阴影
+            big.rect(x, y, brick_w * SS, SS, MORTAR)                      # 灰缝
 
-    # ---- 垛口
+    # ---------- 垛口区
     if crenel:
-        big.rect(0, 0, W * SS, 10 * SS, MORTAR)
-        for i in range(3):
-            mx = int(i * (W * SS / 3) + 1 * SS)
-            mw = int(W * SS / 3) - 2 * SS
-            big.rect(mx, 1 * SS, mw, 9 * SS, STONE)
-            big.rect(mx, 1 * SS, mw, SS, STONE_HI)
-            big.rect(mx, 8 * SS, mw, SS, STONE_D)
+        # 垛口底座（一道横向石带）
+        big.rect(0, 0, W * SS, MERLON_H * SS, MORTAR)
+        big.rect(0, SS, W * SS, (MERLON_H - 2) * SS, STONE)
+        big.rect(0, SS, W * SS, SS, STONE_HI)          # 顶面受光
+        big.rect(0, (MERLON_H - 2) * SS, W * SS, SS, STONE_D)
+        # 两个齿（merlon），中间留缺口
+        for mx, mw in ((1, 12), (18, 13)):
+            x0 = mx * SS
+            w0 = mw * SS
+            big.rect(x0, 0, w0, (MERLON_H - 3) * SS, STONE)
+            big.rect(x0, 0, w0, SS, STONE_HI)          # 齿顶受光
+            big.rect(x0, SS, SS, (MERLON_H - 3) * SS, STONE_L)   # 左缘受光
+            big.rect(x0 + w0 - SS, SS, SS, (MERLON_H - 3) * SS, STONE_D)  # 右缘阴影
 
-    # ---- 破损：裂缝是**连通的折线**，不是随机点
+    # ---------- 底部加厚（batter）
+    for k in range(10):
+        y = (H - 1 - k) * SS
+        extra = max(0, (10 - k) // 4)     # 越往下越宽
+        if extra:
+            big.rect(0, y, extra * SS, SS, STONE_D)
+            big.rect((W - extra) * SS, y, extra * SS, SS, STONE_D)
+
+    # ---------- 墙根压暗
+    for k in range(14):
+        y = (H - 1 - k) * SS
+        f = 0.45 * (1 - k / 14)
+        row_px = big.a[y, :]
+        mask = row_px[:, 3] > 0
+        for i in range(3):
+            row_px[mask, i] = (row_px[mask, i] * (1 - f)).astype(np.uint8)
+
+    # ---------- 破损
     if state >= 1:
         n_crack = {1: 2, 2: 4, 3: 5}[state]
-        for k in range(n_crack):
+        for _ in range(n_crack):
             x = int(rng.integers(3 * SS, (W - 6) * SS))
-            y = int(rng.integers(4 * SS, 16 * SS))
-            ln = int(rng.integers(8, 20) * SS)
+            y = int(rng.integers(6 * SS, 20 * SS))
+            ln = int(rng.integers(10, 22) * SS)
             for i in range(ln):
-                # 每 4 步横向折一次，形成锯齿裂缝
                 if i % (3 * SS) == 0:
                     x += int(rng.choice([-1, 1]) * rng.integers(1, 2) * SS)
                 yy = y + i
                 if 0 <= x < W * SS and 0 <= yy < H * SS:
                     big.rect(x, yy, SS, SS, CRACK)
 
-    # ---- 顶部塌陷：用「锯齿状顶边高度曲线」，不是随机挖洞
     if state >= 2:
         keep_ratio = 0.86 if state == 2 else 0.50
         remove_base = int(H * SS * (1.0 - keep_ratio))
-        heights = []
-        hh = remove_base
+        heights, hh = [], remove_base
         for xx in range(W * SS):
             if xx % (4 * SS) == 0:
-                hh = remove_base + int(rng.integers(-5, 5) * SS)
+                hh = remove_base + int(rng.integers(-4, 4) * SS)
             heights.append(max(SS, min(H * SS - 2 * SS, hh)))
-        # 平滑一下
-        sm = []
-        for i in range(len(heights)):
-            a = heights[max(0, i - 2):min(len(heights), i + 3)]
-            sm.append(sum(a) // len(a))
+        sm = [sum(heights[max(0, i - 2):min(len(heights), i + 3)]) // len(heights[max(0, i - 2):min(len(heights), i + 3)])
+              for i in range(len(heights))]
         for xx in range(W * SS):
-            for yy in range(0, sm[xx]):
+            for yy in range(sm[xx]):
                 big.a[yy, xx, 3] = 0
-            # 断口描一圈深色
             if 0 < sm[xx] < H * SS:
                 big.rect(xx, sm[xx], SS, SS, CRACK)
 
     if state >= 3:
-        # 残基上散落碎石
-        for _ in range(10):
+        for _ in range(8):
             x = int(rng.integers(0, W * SS))
             y = int(rng.integers(int(H * SS * 0.55), H * SS))
             r = int(rng.integers(1, 3) * SS)
             big.ellipse(x, y, r, int(r * 0.7) + 1, mix(STONE, INK, 0.15))
-            big.put(int(x), int(y - r), STONE_L)
 
-    # ---- 苔藓与污渍（老墙感）
-    for _ in range(int(rng.integers(6, 14))):
+    # ---------- 苔藓
+    for _ in range(int(rng.integers(5, 12))):
         x = int(rng.integers(0, W * SS))
-        y = int(rng.integers(0, H * SS))
-        if big.a[y, x, 3] > 0:
-            big.ellipse(x, y, rng.integers(1, 3) * SS // 2 + 1,
-                        rng.integers(1, 2) * SS // 2 + 1,
-                        MOSS if rng.random() > 0.4 else MOSS_HI)
-
-    # ---- 外轮廓（和夜色分开）
-    big.outline(INK)
-
-    # ---- 缩小回 1×
-    from PIL import Image
-    img = big.to_image(1).resize((W, H), Image.NEAREST)
-    out = Canvas(W, H)
-    out.a = np.array(img.convert("RGBA"))
-    return out
-
-
-# 状态 → 文件名
-STATES = {0: "wall_full", 1: "wall_crack1", 2: "wall_crack2", 3: "wall_rubble"}
-
-TW, TH = 48, 176
-
-
-def draw_tower(seed: int = 41) -> Canvas:
-    """角楼：比墙更高更宽，带射击孔和顶檐，放在城墙一端做「要塞感」。"""
-    big = Canvas(TW * SS, TH * SS)
-    rng = np.random.default_rng(seed)
-    brick_h = 8 * SS
-    brick_w = 16 * SS
-
-    for row in range(int(TH * SS / brick_h) + 1):
-        y = row * brick_h
-        off = (row % 2) * 8 * SS
-        for bx in range(-1, 4):
-            x = int(bx * brick_w + off)
-            base = mix(STONE, STONE_L, 0.05 + rng.random() * 0.12)
-            big.rect(x + SS, y + SS, brick_w - SS, brick_h - SS, base)
-            big.rect(x + SS, y + SS, brick_w - SS, SS, STONE_L)
-            big.rect(x + SS, y + brick_h - SS, brick_w - SS, SS, STONE_D)
-            big.rect(x, y, brick_w, SS, MORTAR)
-
-    # 顶檐：外扩一圈
-    big.rect(0, 0, TW * SS, 14 * SS, MORTAR)
-    big.rect(2 * SS, 2 * SS, (TW - 4) * SS, 11 * SS, STONE)
-    big.rect(2 * SS, 2 * SS, (TW - 4) * SS, SS, STONE_HI)
-    # 垛口
-    for i in range(4):
-        mx = int(i * (TW * SS / 4) + 2 * SS)
-        mw = int(TW * SS / 4) - 3 * SS
-        big.rect(mx, SS, mw, 7 * SS, STONE)
-        big.rect(mx, SS, mw, SS, STONE_HI)
-    # 射击孔
-    for i in range(3):
-        yy = int((34 + i * 34) * SS)
-        big.rect(20 * SS, yy, 8 * SS, 16 * SS, MORTAR)
-        big.rect(21 * SS, yy + SS, 6 * SS, 14 * SS, CRACK)
-        big.rect(21 * SS, yy + SS, 6 * SS, SS, mix(CRACK, STONE, 0.3))
-    # 苔藓
-    for _ in range(10):
-        x = int(rng.integers(0, TW * SS))
-        y = int(rng.integers(0, TH * SS))
+        y = int(rng.integers(int(H * SS * 0.4), H * SS))
         if big.a[y, x, 3] > 0:
             big.ellipse(x, y, 2, 1, MOSS if rng.random() > 0.4 else MOSS_HI)
 
     big.outline(INK)
+
     from PIL import Image
-    img = big.to_image(1).resize((TW, TH), Image.NEAREST)
-    out = Canvas(TW, TH)
+    img = big.to_image(1).resize((W, H), Image.NEAREST)
+    out = Canvas(W, H)
     out.a = np.array(img.convert("RGBA"))
     return out
 
@@ -205,17 +168,14 @@ def build(outdir: str):
     os.makedirs(outdir, exist_ok=True)
     meta = {"segmentWidth": W, "segmentHeight": H, "states": {}}
     for st, name in STATES.items():
-        c = draw_wall(st, crenel=False, seed=11 + st)
+        c = draw_wall(st, crenel=(st == 0), seed=11 + st)
         fn = f"{name}.png"
         c.save(os.path.join(outdir, fn), 1)
         meta["states"][st] = {"file": fn, "size": [W, H]}
     # 垛口段（完好）
     cr = draw_wall(0, crenel=True, seed=31)
     cr.save(os.path.join(outdir, "wall_crenel.png"), 1)
-    tw = draw_tower()
-    tw.save(os.path.join(outdir, "wall_tower.png"), 1)
     meta["crenel"] = {"file": "wall_crenel.png", "size": [W, H]}
-    meta["tower"] = {"file": "wall_tower.png", "size": [TW, TH]}
     with open(os.path.join(outdir, "wall.json"), "w", encoding="utf-8") as fp:
         json.dump(meta, fp, ensure_ascii=False, indent=2)
     return meta
@@ -224,11 +184,10 @@ def build(outdir: str):
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "assets/lookdev"
     if "--test" in sys.argv:
-        sheet = Canvas(W * 4 + TW + 40, TH + 20, hx("#101320"))
+        sheet = Canvas(W * 4 + 30, H + 20, hx("#101320"))
         for st in range(4):
             sheet.blit(draw_wall(st, crenel=(st == 0), seed=11 + st),
-                       6 + st * (W + 6), TH - H + 10)
-        sheet.blit(draw_tower(), 6 + 4 * (W + 6), 10)
+                       6 + st * (W + 6), 10)
         sheet.save("/tmp/wall_test.png", 6)
         print("test -> /tmp/wall_test.png")
     else:

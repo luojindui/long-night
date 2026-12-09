@@ -403,6 +403,65 @@ def sheet_combat(wb):
     set_widths(ws, [16, 16, 10, 10, 14, 16])
 
 
+def sheet_wall(wb):
+    """城墙数值（守城玩法）"""
+    ws = wb.create_sheet("城墙")
+    ws["A1"] = "城墙数值（守城玩法，GDD 6.2 / 6.7）"
+    ws["A1"].font = TITLE_FONT
+
+    params = [("基础耐久", 1000), ("每级耐久加成", 0.15),
+              ("每级减伤", 0.05), ("减伤上限", 0.60)]
+    for i, (nm, v) in enumerate(params):
+        r = 3 + i
+        ws.cell(row=r, column=1, value=nm).font = Font(size=10)
+        c = ws.cell(row=r, column=2, value=v)
+        c.fill = INPUT_FILL
+        c.border = BORDER
+        if v < 1:
+            c.number_format = "0%"
+
+    # 城墙等级表
+    hdr = ["城墙等级", "耐久上限", "减伤", "等效耐久", "可扛小怪攻击次数", "可扛Boss攻击次数"]
+    hr = 9
+    for i, h in enumerate(hdr, start=1):
+        ws.cell(row=hr, column=i, value=h)
+    style_header(ws, hr, len(hdr))
+    for idx in range(8):
+        r = hr + 1 + idx
+        lv = idx + 1
+        ws.cell(row=r, column=1, value=lv).alignment = CENTER
+        ws.cell(row=r, column=2, value=f"=$B$3*(1+$B$4*(A{r}-1))")
+        ws.cell(row=r, column=3, value=f"=MIN($B$6, $B$5*(A{r}-1))")
+        ws.cell(row=r, column=4, value=f"=B{r}/(1-C{r})")
+        ws.cell(row=r, column=5, value=f"=ROUNDDOWN(D{r}/20,0)")
+        ws.cell(row=r, column=6, value=f"=ROUNDDOWN(D{r}/120,0)")
+        for c in range(2, 7):
+            cell = ws.cell(row=r, column=c)
+            cell.fill = CALC_FILL
+            cell.border = BORDER
+            cell.number_format = "#,##0" if c in (2, 4, 5, 6) else "0%"
+
+    # 敌人攻墙表
+    hr2 = hr + 12
+    ws.cell(row=hr2, column=1, value="敌人攻墙数值").font = Font(bold=True, size=11)
+    for i, h in enumerate(["敌人", "每次墙伤", "攻击间隔(秒)", "DPS"], start=1):
+        ws.cell(row=hr2 + 1, column=i, value=h)
+    style_header(ws, hr2 + 1, 4)
+    enemies = [("灰烬鼠", 20, 1.4), ("枯枝行者", 25, 1.4),
+               ("烬犬", 45, 1.4), ("树影", 50, 1.4), ("焚木巨像(Boss)", 120, 2.2)]
+    for i, (nm, dmg, cd) in enumerate(enemies):
+        r = hr2 + 2 + i
+        ws.cell(row=r, column=1, value=nm).font = Font(size=10)
+        ws.cell(row=r, column=2, value=dmg).border = BORDER
+        ws.cell(row=r, column=3, value=cd).border = BORDER
+        ws.cell(row=r, column=4, value=f"=B{r}/C{r}")
+        ws.cell(row=r, column=4).fill = CALC_FILL
+        ws.cell(row=r, column=4).number_format = "0.0"
+        ws.cell(row=r, column=4).border = BORDER
+
+    set_widths(ws, [12, 14, 10, 14, 20, 20])
+
+
 def main():
     os.makedirs("data", exist_ok=True)
     wb = Workbook()
@@ -412,6 +471,7 @@ def main():
     sheet_store(wb)
     sheet_offline(wb)
     sheet_combat(wb)
+    sheet_wall(wb)
     wb.save(OUT)
     print("written:", OUT)
 

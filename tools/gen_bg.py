@@ -186,84 +186,107 @@ def mid_layer(seed: int = 7) -> Canvas:
 
 
 def near_layer(seed: int = 13) -> Canvas:
+    """可行走地面 —— 画成「平台」而不是一条线。
+
+    三层结构（这是它看起来有立体感的关键）：
+      * 顶面：受光的水平带，能看到碎石和草，暗示站在上面
+      * 边缘：1~2px 高光，顶面与正面的分界
+      * 正面：暗部，竖向裂纹和嵌进去的石头，暗示厚度
+    """
     c = Canvas(W_NEAR, H)
     rng = np.random.default_rng(seed)
 
-    # 地表起伏（周期正弦，保证无缝）
-    top = np.zeros(W_NEAR, dtype=int)
+    # ---- 三条轮廓线：后缘 / 前缘(lip) / 底
+    back = np.zeros(W_NEAR, dtype=int)     # 顶面后缘（最远）
+    lip = np.zeros(W_NEAR, dtype=int)      # 顶面前缘（角色站在这里）
     for x in range(W_NEAR):
         wob = (3.0 * math.sin(2 * math.pi * 3 * x / W_NEAR + 0.7)
                + 1.6 * math.sin(2 * math.pi * 7 * x / W_NEAR + 2.1))
-        top[x] = int(GROUND_Y + wob)
+        wob2 = (2.2 * math.sin(2 * math.pi * 4 * x / W_NEAR + 1.9)
+                + 1.1 * math.sin(2 * math.pi * 9 * x / W_NEAR + 0.4))
+        lip[x] = int(GROUND_Y + wob)
+        back[x] = lip[x] - 11 - int(wob2 * 0.6)   # 顶面 11px 高
 
-    deep = hx("#14100A")
-    base = hx("#1C1710")
-    lit = hx("#2A2418")
-    lit2 = hx("#3A3020")
+    SURF_TOP = hx("#4A3D28")      # 顶面亮
+    SURF_MID = hx("#3A3020")
+    SURF_DK = hx("#2A2418")
+    LIP = hx("#5C4C30")           # 边缘高光
+    FACE_HI = hx("#241E15")
+    FACE_MID = hx("#1A150E")
+    FACE_DK = hx("#100C08")
+    CRACK = hx("#0A0705")
+    PEBBLE = hx("#3E3222")
 
-    # 土体：整体压得很暗，只在表层附近提亮
+    # ---- 1) 顶面：从后缘到前缘
     for x in range(W_NEAR):
-        c.vspan(x, top[x], H, base)
+        c.vspan(x, back[x], lip[x], SURF_MID)
+        c.put(x, back[x], SURF_TOP)                 # 后缘受光
+        c.put(x, back[x] + 1, SURF_TOP)
 
-    # 块状土质（横向周期噪声，不会出现横向条纹）
+    # 顶面细节：碎石 + 草 + 横向纹理（暗示纵深）
+    for x in range(W_NEAR):
+        y0, y1 = back[x], lip[x]
+        for _ in range(2):
+            px = (x + int(rng.integers(-2, 3))) % W_NEAR
+            py = int(rng.integers(y0 + 1, max(y0 + 2, y1 - 1)))
+            c.put(px, py, PEBBLE if rng.random() > 0.4 else SURF_DK)
+        if rng.random() > 0.93:                     # 少量草
+            c.put(x, y0, E["moss"])
+        if rng.random() > 0.97:
+            c.put(x, y0 - 1, C["green"])
+
+    # ---- 2) 边缘高光
+    for x in range(W_NEAR):
+        c.put(x, lip[x] - 1, LIP)
+        c.put(x, lip[x], mix(LIP, SURF_DK, 0.45))
+
+    # ---- 3) 正面：从 lip 到底
+    for x in range(W_NEAR):
+        y0 = lip[x]
+        c.vspan(x, y0, H, FACE_MID)
     for y in range(GROUND_Y - 6, H):
         depth = y - GROUND_Y
         for x in range(W_NEAR):
             if not c.opaque(x, y):
                 continue
-            n = wrapfbm(x, y, W_NEAR, 16.0, seed=seed, octaves=3)
-            n2 = wrapfbm(x, y, W_NEAR, 5.0, seed=seed + 7, octaves=2)
+            n = wrapfbm(x, y, W_NEAR, 14.0, seed=seed, octaves=3)
+            n2 = wrapfbm(x, y, W_NEAR, 4.5, seed=seed + 7, octaves=2)
             if n2 > 0.66:
-                c.put(x, y, hx("#262019"))
-            elif n2 < 0.33:
-                c.put(x, y, deep)
-            # 越深越暗
-            if depth > 26 and n < 0.45:
-                c.put(x, y, deep)
+                c.put(x, y, FACE_HI)
+            elif n2 < 0.32:
+                c.put(x, y, FACE_DK)
+            if depth > 22 and n < 0.45:
+                c.put(x, y, FACE_DK)
 
-    # 表层一条窄亮边，把地面和背景分开
-    for x in range(W_NEAR):
-        c.put(x, top[x], lit2)
-        c.put(x, top[x] + 1, lit)
-        c.put(x, top[x] + 2, hx("#211B13"))
+    # 正面竖向裂纹（暗示墙体厚度）
+    for i in range(46):
+        x = int(rng.integers(0, W_NEAR))
+        y0 = lip[x] + int(rng.integers(2, 10))
+        ln = int(rng.integers(6, 26))
+        for k in range(ln):
+            yy = y0 + k
+            if yy < H and c.opaque(x, yy):
+                c.put(x, yy, CRACK)
+            if k % 5 == 0:
+                x = (x + int(rng.choice([-1, 0, 1]))) % W_NEAR
 
-    # 碎石
-    def pebble(cc, x, y, rr):
-        px = int(x) % W_NEAR
-        py = int(GROUND_Y + 6 + rr.uniform(0, 40))
-        if py >= H:
-            return
-        rad = rr.uniform(1.0, 2.4)
-        col = hx("#31313D") if rr.random() > 0.55 else hx("#241E15")
-        cc.ellipse(px, py, rad, rad * 0.7, col)
-        if rr.random() > 0.5:
-            cc.put(int(px), int(py - rad), hx("#41414F"))
+    # 正面嵌进去的石头
+    for i in range(34):
+        x = int(rng.integers(0, W_NEAR))
+        y = int(rng.integers(lip[x] + 6, H - 2))
+        r = rng.uniform(1.2, 2.8)
+        if c.opaque(x, y):
+            c.ellipse(x, y, r, r * 0.7, hx("#31313D"))
+            c.put(int(x), int(y - r), hx("#41414F"))
 
-    scatter(c, W_NEAR, 130, seed + 31, pebble, margin=8)
+    # 底边渐暗
+    for y in range(H - 20, H):
+        f = (y - (H - 20)) / 20.0
+        row = c.a[y]
+        mask = row[:, 3] > 0
+        for i in range(3):
+            row[mask, i] = (row[mask, i] * (1 - 0.55 * f)).astype(np.uint8)
 
-    # 草丛：贴在表层线上
-    def tuft(cc, x, y, rr):
-        px = int(x) % W_NEAR
-        b = top[px] + 1
-        n = int(rr.uniform(3, 6))
-        for _ in range(n):
-            hgt = int(rr.uniform(2, 6))
-            off = int(rr.uniform(-4, 5))
-            col = E["moss"] if rr.random() > 0.25 else hx("#2C3D24")
-            for k in range(hgt):
-                cc.put((px + off) % W_NEAR, b - k, col)
-            if rr.random() > 0.86:
-                cc.put((px + off) % W_NEAR, b - hgt, C["green"])
-
-    scatter(c, W_NEAR, 64, seed + 47, tuft, margin=8)
-
-    # 草根 / 枯枝
-    def root(cc, x, y, rr):
-        px = int(x) % W_NEAR
-        b = top[px] + 2
-        cc.capsule((px, b), (px + rr.uniform(-9, 9), b + rr.uniform(3, 8)), 0.6, hx("#120E08"))
-
-    scatter(c, W_NEAR, 38, seed + 59, root, margin=12)
     return c
 
 

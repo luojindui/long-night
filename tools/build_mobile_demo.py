@@ -277,6 +277,7 @@ function idleTick(dt){
   // 拾柴
   S.wood=Math.min(FM.cap(), S.wood + FM.gatherRate()*dt);
 
+  if(btnFlash){ btnFlash.t-=dt; if(btnFlash.t<=0) btnFlash=null; }
   if(flareT>0) flareT-=dt;
   flareReady-=dt;
   if(flareReady<=0 && flareT<=0){
@@ -303,7 +304,7 @@ function buy(k){
   const cost=FM.upgradeCost(k);
   if(S.warmth<cost){ say('暖意不足（需 '+cost+'）'); return false; }
   S.warmth-=cost; S[k]++;
-  addFx('levelup', LW/2, 470, 0.9);
+  btnFlash={i:UP_KEYS.indexOf(k), t:0.45};
   say(UP_NAME[k]+' → Lv'+S[k]);
   save();
   return true;
@@ -347,6 +348,7 @@ function backToCamp(){
   for(const p of party){p.hp=p.maxhp;p.deathT=-1;p.anim=-1;}
 }
 let skillCdBase=0;
+let btnFlash=null;   // 升级按钮的短暂高亮反馈
 function spawn(){
   const elite=wave>=3&&Math.random()<0.4;
   const type=elite?'ember_hound':'ash_rat';
@@ -767,6 +769,16 @@ function drawHUD(){
     text('Lv'+S[k],b.x+29,b.y+24,11,maxed?'#8A94AC':'#FFCD75','center',true);
     text(UP_NAME[k],b.x+29,b.y+52,8,'#8A94AC','center');
     if(!maxed) text(fmt(cost),b.x+29,b.y+63,7,ok?'#FFCD75':'#6B7A96','center');
+    if(btnFlash&&btnFlash.i===b.i){
+      const k=btnFlash.t/0.45;
+      ctx.save();
+      ctx.globalAlpha=k;
+      ctx.strokeStyle='#FFF6D8'; ctx.lineWidth=2;
+      roundRect(b.x+4,b.y,50,50,12,null,'#FFF6D8',2);
+      ctx.globalAlpha=k*0.35;
+      roundRect(b.x+7,b.y+2,44,44,10,'rgba(255,246,216,.5)',null);
+      ctx.restore();
+    }
   }
 
   if(mode==='camp'){

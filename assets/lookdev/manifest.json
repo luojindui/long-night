@@ -85,8 +85,10 @@
     "bossFrames": 43,
     "fireFrames": 48,
     "envFrames": 32,
-    "fxFrames": 45,
-    "totalFrames": 404
+    "fxFrames": 54,
+    "totalFrames": 453,
+    "travelerFrames": 40,
+    "wallFrames": 5
   },
   "groups": {
     "hero": [
@@ -816,6 +818,10 @@
     {
       "version": "v0.16",
       "note": "城墙素材 32×80，4 个破损状态（守城玩法核心）"
+    },
+    {
+      "version": "v0.17",
+      "note": "守城改造：台面平台/城墙/旅人系统/守城特效"
     }
   ],
   "enemyFrame": {

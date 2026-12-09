@@ -1,0 +1,17 @@
+{
+  "file": "arena_bg.png",
+  "size": [
+    360,
+    360
+  ],
+  "geometry": {
+    "backY": 214,
+    "frontY": 292,
+    "backL": 36,
+    "backR": 324,
+    "frontL": -14,
+    "frontR": 374,
+    "rim": 5,
+    "thick": 10
+  }
+}

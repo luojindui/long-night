@@ -73,14 +73,16 @@ try {
     buyInfo.after.rate > buyInfo.before.rate,
     `${buyInfo.before.rate.toFixed(2)} → ${buyInfo.after.rate.toFixed(2)}`);
 
-  // 石墙降低柴耗
+  // 石墙已改为「城墙」属性：提升耐久上限、降低受伤
   const wallInfo = await s.json(`(()=>{
-    S.flame=8; S.wall=1; const b1=FM.burnRate();
-    S.wall=8; const b8=FM.burnRate(); S.wall=1;
-    return JSON.stringify({b1,b8});
+    S.wall=1; const hp1=wallMaxHp(), dr1=wallDmgReduce();
+    S.wall=8; const hp8=wallMaxHp(), dr8=wallDmgReduce(); S.wall=1;
+    return JSON.stringify({hp1,hp8,dr1,dr8});
   })()`);
-  check('T2', '升级石墙：柴耗下降', wallInfo.b8 < wallInfo.b1,
-    `${wallInfo.b1.toFixed(2)} → ${wallInfo.b8.toFixed(2)}`);
+  check('T2', '城墙升级：耐久上限提升', wallInfo.hp8 > wallInfo.hp1,
+    `${wallInfo.hp1} → ${wallInfo.hp8}`);
+  check('T2', '城墙升级：受伤减免提升', wallInfo.dr8 > wallInfo.dr1,
+    `${(wallInfo.dr1*100).toFixed(0)}% → ${(wallInfo.dr8*100).toFixed(0)}%`);
 
   // 柴仓提升容量与拾柴
   const storeInfo = await s.json(`(()=>{
@@ -171,10 +173,17 @@ try {
   })()`);
   check('T2', '死亡动画最后一帧无残余像素', deathRes.px === 0, `残留 ${deathRes.px}px`);
 
-  await s.eval(`party.forEach(p=>{p.hp=0;p.deathT=1.2}); 'ok'`);
-  await sleep(600);
+  // 守城规则：仅全灭不判负，必须墙也破
+  await s.eval(`party.forEach(p=>{p.hp=0;p.deathT=1.2}); wall.hp=9999; wall.broken=false; 'ok'`);
+  await sleep(700);
+  const resA = await s.json(`JSON.stringify({mode})`);
+  check('T2', '墙未破时全灭不判负', resA.mode === 'battle', `mode=${resA.mode}`);
+
+  await s.eval(`wall.hp=0; damageWall(1); 'ok'`);
+  await sleep(700);
   const res = await s.json(`JSON.stringify({mode, result})`);
-  check('T2', '全灭触发结算', res.mode === 'result' && res.result && res.result.wiped === true);
+  check('T2', '墙破且全灭才判负', res.mode === 'result' && res.result && res.result.wiped === true,
+    `mode=${res.mode}`);
 
   await s.tapBtn('resultBtn', 1);
   await sleep(400);

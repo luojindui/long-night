@@ -205,7 +205,7 @@ def near_layer(seed: int = 13) -> Canvas:
         wob2 = (2.2 * math.sin(2 * math.pi * 4 * x / W_NEAR + 1.9)
                 + 1.1 * math.sin(2 * math.pi * 9 * x / W_NEAR + 0.4))
         lip[x] = int(GROUND_Y + wob)
-        back[x] = lip[x] - 11 - int(wob2 * 0.6)   # 顶面 11px 高
+        back[x] = lip[x] - 4 - int(wob2 * 0.5)    # 顶面 4px 高（太宽会像站墙顶）
 
     SURF_TOP = hx("#4A3D28")      # 顶面亮
     SURF_MID = hx("#3A3020")

@@ -237,6 +237,29 @@ function backToCamp(){
   mode='camp';enemies=[];fx=[];pops=[];
   for(const p of party){p.hp=p.maxhp;p.deathT=-1;p.anim=-1;}
 }
+// ================= 调试模式 =================
+const dbg={open:false, speed:1};
+const DBG_BTNS=[
+  {label:'暖意+1k',  act:()=>{S.warmth+=1000;}},
+  {label:'暖意+10万',act:()=>{S.warmth+=100000;}},
+  {label:'暖意归零', act:()=>{S.warmth=0;}},
+  {label:'木材加满', act:()=>{S.wood=FM.cap();}},
+  {label:'木材清空', act:()=>{S.wood=0;}},
+  {label:'金币+1k',  act:()=>{S.gold+=1000;}},
+  {label:'全升级+1', act:()=>{UP_KEYS.forEach(k=>{if(S[k]<UP_CAP[k])S[k]++;});}},
+  {label:'全部满级', act:()=>{UP_KEYS.forEach(k=>{S[k]=UP_CAP[k];});}},
+  {label:'速度×1',   act:()=>{dbg.speed=1;}},
+  {label:'速度×5',   act:()=>{dbg.speed=5;}},
+  {label:'速度×20',  act:()=>{dbg.speed=20;}},
+  {label:'触发爆燃', act:()=>{flareWin=3;flareT=0;tryFlare();}},
+  {label:'直奔Boss', act:()=>{startBattle('dungeon');wave=DUNGEON_WAVES+1;enemies.length=0;kills=1;}},
+  {label:'离线1h',   act:()=>{S.lastSave=Date.now()-3600e3;offlineReport=settleOffline();mode='offline';}},
+  {label:'离线8h',   act:()=>{S.lastSave=Date.now()-8*3600e3;offlineReport=settleOffline();mode='offline';}},
+  {label:'重置存档', act:()=>{localStorage.removeItem(SAVE_KEY);location.reload();}},
+];
+let DBG_POS=[], DBG_TOGGLE=null;
+function syncDbgRefs(){}
+
 let skillCdBase=0;
 let btnFlash=null;   // 升级按钮的短暂高亮反馈
 function spawn(){
@@ -274,7 +297,7 @@ function update(dt){
   if(hintT>0) hintT-=dt;
   if(mode==='offline') return;
 
-  idleTick(dt);                       // 挂机产出一直在跑
+  idleTick(dt*dbg.speed);             // 挂机产出（调试模式可加速）
 
   if(mode==='camp'){
     for(const p of party) p.hp=Math.min(p.maxhp,p.hp+3*dt);
@@ -437,6 +460,17 @@ function btnBoxes(){
     {x:188,y:452,w:128,h:58,act:()=>backToCamp()},
   ];
   BTN.fire={x:FIRE_X-14,y:GROUND-104,w:78,h:116};
+  // 调试面板：4 列 × 4 行
+  DBG_TOGGLE={x:12,y:LH-52,w:26,h:26};
+  DBG_POS=[];
+  const dw=76, dh=40, dgx=6, dgy=8, cols=4;
+  const totalW=cols*dw+(cols-1)*dgx;
+  const ox=(LW-totalW)/2, oy=150;
+  DBG_BTNS.forEach((b,i)=>{
+    const c=i%cols, r=(i/cols)|0;
+    DBG_POS.push({x:ox+c*(dw+dgx), y:oy+r*(dh+dgy), w:dw, h:dh, i,
+                  act:DBG_BTNS[i].act});
+  });
 }
 
 function toLogical(e){
@@ -450,6 +484,16 @@ function hit(list,p){
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();
   const p=toLogical(e);
+  // 调试模式：面板打开时吞掉所有点击
+  if(dbg.open){
+    const db=hit(DBG_POS,p);
+    syncDbgRefs();
+    if(db){ db.act(); save(); return; }
+    // 点面板外 = 关闭
+    if(p.y<140||p.y>380){ dbg.open=false; return; }
+    return;
+  }
+  if(DBG_TOGGLE&&hit([DBG_TOGGLE],p)&&mode==='camp'){ dbg.open=true; return; }
   if(mode==='offline'){ mode='camp'; offlineReport=null; save(); return; }
   if(mode==='result'){
     const b=hit(BTN.resultBtn,p); if(b)b.act(); return;
@@ -614,6 +658,7 @@ function render(){
   drawHUD();
   if(mode==='result') drawResult();
   if(mode==='offline') drawOffline();
+  drawDebug();
 }
 
 function drawHUD(){
@@ -747,6 +792,44 @@ function drawOffline(){
     text('柴烧完了，后半程只剩余烬',LW/2,py+232,9,'#EF7D57','center');
   roundRect(px+34,py+ph-76,pw-68,52,14,'rgba(255,205,117,.95)','#B48232',1.5);
   text('收下',LW/2,py+ph-50,15,'#1A1C2C','center',true);
+}
+
+function drawDebug(){
+  // 调试入口小按钮（仅营地态显示）
+  if(mode==='camp'&&!dbg.open){
+    roundRect(DBG_TOGGLE.x,DBG_TOGGLE.y,DBG_TOGGLE.w,DBG_TOGGLE.h,6,
+      'rgba(41,54,111,.9)','#566C86',1);
+    text('调',DBG_TOGGLE.x+13,DBG_TOGGLE.y+13,10,'#8A94AC','center',true);
+  }
+  // 加速标识
+  if(dbg.speed>1){
+    roundRect(LW-64,6,56,18,6,'rgba(255,205,117,.9)',null);
+    text('速度 ×'+dbg.speed,LW-36,15,9,'#1A1C2C','center',true);
+  }
+  if(!dbg.open) return;
+
+  // 遮罩
+  ctx.fillStyle='rgba(4,5,9,.82)'; ctx.fillRect(0,0,LW,LH);
+  // 面板
+  roundRect(16,110,LW-32,290,14,'rgba(18,20,32,.98)','#29366F',2);
+  text('调试模式',LW/2,132,13,'#FFCD75','center',true);
+  text('点面板外关闭　当前速度 ×'+dbg.speed,LW/2,148,8,'#5C6B85','center');
+
+  for(const b of DBG_POS){
+    const on = (b.i===8&&dbg.speed===1)||(b.i===9&&dbg.speed===5)||(b.i===10&&dbg.speed===20);
+    roundRect(b.x,b.y,b.w,b.h,8,
+      on?'rgba(255,205,117,.92)':'rgba(51,60,87,.92)',
+      on?'#B48232':'#566C86',1.2);
+    text(DBG_BTNS[b.i].label,b.x+b.w/2,b.y+b.h/2,9,
+      on?'#1A1C2C':'#F4F4F4','center',true);
+  }
+
+  // 当前关键数值
+  const y0=150+4*48+16;
+  text('暖意 '+fmt(S.warmth)+'　木材 '+Math.floor(S.wood)+'/'+Math.floor(FM.cap()),
+       24,y0,9,'#94B0C2');
+  text('火焰 L'+S.flame+'　产出 '+FM.warmthRate().toFixed(1)+'/s　柴耗 '+FM.burnRate().toFixed(2)+'/s',
+       24,y0+16,9,'#94B0C2');
 }
 
 // ================= 启动 =================

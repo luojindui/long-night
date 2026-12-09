@@ -182,6 +182,36 @@ try {
   check('T2', '回到火边恢复挂机态并满血',
     back.mode === 'camp' && back.hp.every(v => v === 0), `${back.mode} ${back.hp}`);
 
+  // ---------- T4 调试模式 ----------
+  console.log('\n[ T4 调试模式 ]');
+  await s.eval(`backToCamp(); dbg.open=false; 'ok'`);
+  await sleep(200);
+  const tg = await s.json(`JSON.stringify(DBG_TOGGLE)`);
+  await s.tapLogical(tg.x+tg.w/2, tg.y+tg.h/2);
+  await sleep(250);
+  check('T4', '调试面板可打开', await s.eval(`dbg.open`) === true);
+
+  const dw0 = await s.eval(`S.warmth`);
+  const b1 = await s.json(`JSON.stringify(DBG_POS[1])`);
+  await s.tapLogical(b1.x+b1.w/2, b1.y+b1.h/2);
+  await sleep(200);
+  const dw1 = await s.eval(`S.warmth`);
+  check('T4', '调试面板「暖意+10万」生效', dw1 - dw0 >= 100000,
+    `${Math.round(dw0)} → ${Math.round(dw1)}`);
+
+  const b7 = await s.json(`JSON.stringify(DBG_POS[7])`);
+  await s.tapLogical(b7.x+b7.w/2, b7.y+b7.h/2);
+  await sleep(200);
+  const lv = await s.json(`JSON.stringify(UP_KEYS.map(k=>S[k]))`);
+  const maxed = lv.every((v,i)=>v===[10,8,10,10,8][i]);
+  check('T4', '调试面板「全部满级」生效', maxed, `lv=${lv}`);
+
+  const b10 = await s.json(`JSON.stringify(DBG_POS[10])`);
+  await s.tapLogical(b10.x+b10.w/2, b10.y+b10.h/2);
+  await sleep(200);
+  check('T4', '速度倍率可切换', await s.eval(`dbg.speed`) === 20);
+  await s.eval(`dbg.speed=1; dbg.open=false; S.warmth=0; 'ok'`);
+
   // ---------- T2 副本与 Boss ----------
   console.log('\n[ T2 副本 / Boss ]');
   await s.eval(`backToCamp(); S.unlocked=1; 'ok'`);

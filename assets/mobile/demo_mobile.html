@@ -175,7 +175,6 @@ function tryFlare(){
   if(flareWin>0 && flareT<=0){
     flareT=10;
     flareWin=0;
-    addFx('flare', FIRE_X+24, GROUND-22, 0.7);
     say('爆燃！产出 ×'+FM.flareMult().toFixed(1));
     return true;
   }
@@ -425,7 +424,35 @@ function render(){
     ctx.fillStyle='#5D1C12';
     ctx.fillRect(FIRE_X+14,GROUND-12,26,7);
   }else{
-    cell('fire'+tier, fireIdx, FIRE_X,GROUND-62,48,64,false);
+    // 爆燃期间直接把火焰升一档——素材本来就有 4 档尺寸，
+    // 比叠一张独立火焰图可靠得多（不会错位、不会出现基座亮斑）
+    const drawTier = flareT>0 ? Math.min(4, tier+1) : tier;
+    cell('fire'+drawTier, fireIdx, FIRE_X,GROUND-62,48,64,false);
+    if(flareT>0){
+      // 起手 0.35 秒内额外加一层同图，做出爆闪
+      const burst=Math.max(0,1-(10-flareT)/0.35);
+      if(burst>0){
+        ctx.save();
+        ctx.globalCompositeOperation='lighter';
+        ctx.globalAlpha=0.32*burst;
+        cell('fire'+drawTier, fireIdx, FIRE_X,GROUND-62,48,64,false);
+        ctx.restore();
+      }
+      // 实时上升火星：直接从火焰位置长出来，不存在对不齐的问题
+      ctx.save();
+      ctx.globalCompositeOperation='lighter';
+      for(let i=0;i<9;i++){
+        const seed=i*0.618;
+        const ph=((elapsed*0.85)+seed)%1;
+        // 收在火苗柱附近，别飘得满屏都是
+        const sx=Math.round(FIRE_X+24+Math.sin(seed*17+ph*5)*6*(0.35+ph*0.8));
+        const sy=Math.round(GROUND-24-ph*40);
+        ctx.globalAlpha=(1-ph)*0.9;
+        ctx.fillStyle=ph<0.3?'#FFF6D8':(ph<0.65?'#FFCD75':'#EF7D57');
+        ctx.fillRect(sx,sy,1,1);           // 1px 火星，不是方块
+      }
+      ctx.restore();
+    }
   }
   // 爆燃窗口提示：柔和脉动光晕（不要实心硬边圆，会像贴了个圆片）
   if(flareWin>0){

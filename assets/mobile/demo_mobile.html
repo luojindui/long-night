@@ -362,7 +362,7 @@ function btnBoxes(){
     {x:44,y:452,w:128,h:58,act:()=>{backToCamp();startBattle();}},
     {x:188,y:452,w:128,h:58,act:()=>backToCamp()},
   ];
-  BTN.fire={x:FIRE_X-10,y:GROUND-70,w:70,h:80};
+  BTN.fire={x:FIRE_X-14,y:GROUND-104,w:78,h:116};
 }
 
 function toLogical(e){
@@ -427,15 +427,34 @@ function render(){
   }else{
     cell('fire'+tier, fireIdx, FIRE_X,GROUND-62,48,64,false);
   }
-  // 爆燃窗口闪烁
-  if(flareWin>0 && Math.floor(elapsed*8)%2===0){
+  // 爆燃窗口提示：柔和脉动光晕（不要实心硬边圆，会像贴了个圆片）
+  if(flareWin>0){
+    const k=0.5+0.5*Math.sin(elapsed*7);
+    const fr=34+k*12;
     ctx.save();
     ctx.globalCompositeOperation='lighter';
-    ctx.fillStyle='rgba(255,205,117,.35)';
-    ctx.beginPath();
-    ctx.arc(FIRE_X+24,GROUND-46,34+Math.sin(elapsed*10)*4,0,6.283);
-    ctx.fill();
+    const fg=ctx.createRadialGradient(FIRE_X+24,GROUND-44,2,FIRE_X+24,GROUND-44,fr);
+    fg.addColorStop(0,'rgba(255,246,216,'+(0.10+0.10*k)+')');
+    fg.addColorStop(0.5,'rgba(255,205,117,'+(0.06+0.06*k)+')');
+    fg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=fg;
+    ctx.fillRect(FIRE_X+24-fr,GROUND-44-fr,fr*2,fr*2);
     ctx.restore();
+    // 火苗上方飘几颗火星，提示"现在可以点"
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    for(let i=0;i<3;i++){
+      const ph=(elapsed*1.6+i*0.33)%1;
+      const sx=FIRE_X+24+Math.sin(ph*6+i)*7;
+      const sy=GROUND-58-ph*22;
+      ctx.globalAlpha=(1-ph)*0.9;
+      ctx.fillStyle=i===0?'#FFF6D8':'#FFCD75';
+      ctx.fillRect(sx,sy,1.5,1.5);
+    }
+    ctx.restore();
+    // 提示文字：不写的话玩家不知道要点头上这团火
+    const bob=Math.sin(elapsed*7)*2;
+    text('点燃',FIRE_X+24,GROUND-92+bob,10,'#FFCD75','center',true);
   }
 
   // 队伍

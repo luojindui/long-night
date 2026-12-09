@@ -122,6 +122,21 @@ try {
   check('T2', '离线 8 小时产生结算', offlineInfo.has && offlineInfo.seconds > 28000,
     `${Math.round(offlineInfo.seconds/60)} 分钟，暖意 +${Math.round(offlineInfo.gained)}`);
 
+  // 爆燃：窗口开启时点击应触发
+  const flareInfo = await s.json(`(()=>{
+    S.flame=3; flareWin=3; flareT=0;
+    const ok=tryFlare();
+    return JSON.stringify({ok, flareT:+flareT.toFixed(1), flareWin});
+  })()`);
+  check('T2', '爆燃窗口点击可触发', flareInfo.ok === true && flareInfo.flareT > 0,
+    `flareT=${flareInfo.flareT}s`);
+  const flareMul = await s.json(`(()=>{S.ember=1;const a=FM.flareMult();
+    S.ember=8;const b=FM.flareMult();S.ember=1;
+    return JSON.stringify({a,b});})()`);
+  check('T2', '火种升级提升爆燃倍率', flareMul.b > flareMul.a,
+    `Lv1=${flareMul.a} → Lv8=${flareMul.b}`);
+  await s.eval(`flareWin=0; flareT=0; 'ok'`);
+
   // ---------- T2 战斗
   console.log('\n[ T2 战斗 ]');
   await s.eval(`S.warmth=0; S.flame=1; S.wall=1; S.store=1; backToCamp(); 'ok'`);

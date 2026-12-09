@@ -60,7 +60,19 @@
         64,
         64
       ]
+    },
+    "flare": {
+      "file": "fx_flare.png",
+      "frames": 10,
+      "size": [
+        640,
+        64
+      ],
+      "cell": [
+        64,
+        64
+      ]
     }
   },
-  "totalFrames": 35
+  "totalFrames": 45
 }

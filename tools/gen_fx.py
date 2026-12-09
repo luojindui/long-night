@@ -22,7 +22,7 @@ from pixel_core import C, Canvas, hx, mix, pack_sheet
 
 INK = hx("#05060A")
 
-FX = {"slash": 5, "hit": 4, "crit": 6, "burst": 8, "levelup": 12}
+FX = {"slash": 5, "hit": 4, "crit": 6, "burst": 8, "levelup": 12, "flare": 10}
 
 
 def _arc(c, cx, cy, r, a0, a1, color, width=2.0, steps=40):
@@ -130,16 +130,32 @@ def fx_burst(f, n=8):
 
 
 def fx_levelup(f, n=12):
-    """升级反馈：两道金色扩散环 + 上升火星 + 中心闪光。"""
+    """升级反馈：星芒闪 + 两道扩散环 + 上升火星。**不用实心圆**（像素画里像贴了个球）。"""
     c = Canvas(64, 64)
     t = f / (n - 1)
     cx, cy = 32, 40
 
-    # 中心爆闪（前期）
-    if t < 0.35:
-        k = 1 - t / 0.35
-        c.disc(cx, cy, 9 * k, hx("#FFFFFF"))
-        c.disc(cx, cy, 6 * k, hx("#FFF6D8"))
+    # 星芒：4 长 4 短，从中心向外拉，越往外越细
+    if t < 0.5:
+        k = 1 - t / 0.5
+        for i in range(8):
+            ang = math.radians(i * 45 + t * 20)
+            long_ray = (i % 2 == 0)
+            L = (22 if long_ray else 11) * k + 3
+            w = (2.4 if long_ray else 1.5) * k + 0.6
+            x2 = cx + math.cos(ang) * L
+            y2 = cy + math.sin(ang) * L
+            c.capsule((cx, cy), (x2, y2), w, C["gold"] if long_ray else C["ember"])
+            # 尖端提亮
+            if long_ray:
+                c.put(int(x2), int(y2), hx("#FFF6D8"))
+        # 核心：一小块高光 + 抖动，不是纯白圆
+        if k > 0.35:
+            # 棋盘抖动的高光核心（不是纯白实心圆）
+            for dy in range(-3, 4):
+                for dx in range(-3, 4):
+                    if (dx + dy) % 2 == 0 and dx * dx + dy * dy <= 9:
+                        c.put(cx + dx, cy + dy, hx("#FFF6D8"))
 
     # 两道环，一前一后
     for ri, delay in enumerate((0.0, 0.25)):
@@ -147,22 +163,21 @@ def fx_levelup(f, n=12):
         if tt <= 0 or tt >= 1:
             continue
         r = 6 + tt * 24
-        alpha_col = C["gold"] if ri == 0 else C["ember"]
-        steps = max(20, int(r * 3))
-        for k in range(steps):
-            a = math.radians(k * (360 / steps))
-            if (k + ri) % 2:
+        col = C["gold"] if ri == 0 else C["ember"]
+        steps = max(24, int(r * 3))
+        for kk in range(steps):
+            a = math.radians(kk * (360 / steps))
+            if (kk + ri) % 2:
                 continue
-            c.put(int(cx + math.cos(a) * r), int(cy + math.sin(a) * r * 0.72),
-                  alpha_col)
+            c.put(int(cx + math.cos(a) * r), int(cy + math.sin(a) * r * 0.72), col)
 
     # 上升火星
     rng = np.random.default_rng(77)
-    for k in range(14):
+    for kk in range(14):
         base_x = cx + rng.uniform(-16, 16)
         spd = rng.uniform(0.6, 1.0)
         y = cy - t * 34 * spd
-        x = base_x + math.sin(t * 4 + k) * 2.5
+        x = base_x + math.sin(t * 4 + kk) * 2.5
         if 0 <= y < 64:
             col = C["gold"] if t < 0.5 else C["ember"]
             c.put(int(x), int(y), col)
@@ -171,8 +186,43 @@ def fx_levelup(f, n=12):
     return c
 
 
+def fx_flare(f, n=10):
+    """爆燃：火焰猛地窜起，向上迸出火星。没有圆、没有环，只有向上升的粒子。"""
+    c = Canvas(64, 64)
+    t = f / (n - 1)
+    cx, base = 32, 54
+
+    # 火苗向上窜：越早越高，逐渐收细、变暗
+    rise = min(1.0, t * 1.6)
+    height = 8 + rise * 26
+    for i in range(int(height)):
+        u = i / max(1, height)
+        w = (5.5 * (1 - u) ** 0.7) * (1 - t * 0.35)
+        jit = math.sin(t * 9 + i * 0.8) * 1.6 * u
+        y = base - i
+        col = C["gold"] if u < 0.35 else (C["ember"] if u < 0.72 else C["crimson"])
+        if t > 0.55:
+            col = mix(col, INK, (t - 0.55) * 1.6)
+        c.hspan(y, int(cx - w / 2 + jit), int(cx + w / 2 + jit) + 1, col)
+        if u < 0.25 and t < 0.5:
+            c.put(int(cx + jit), y, hx("#FFF6D8"))
+
+    # 迸出的火星
+    rng = np.random.default_rng(53)
+    for k in range(16):
+        ang = rng.uniform(-2.5, -0.6)
+        spd = rng.uniform(0.5, 1.0)
+        dist = t * 34 * spd
+        x = cx + math.cos(ang) * dist
+        y = base - 6 + math.sin(ang) * dist
+        if 0 <= y < 64 and 0 <= x < 64 and t < 0.92:
+            col = C["gold"] if t < 0.4 else C["ember"]
+            c.put(int(x), int(y), col)
+    return c
+
+
 DRAW = {"slash": fx_slash, "hit": fx_hit, "crit": fx_crit, "burst": fx_burst,
-        "levelup": fx_levelup}
+        "levelup": fx_levelup, "flare": fx_flare}
 
 
 def frame(name, i):

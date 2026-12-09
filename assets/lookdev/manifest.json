@@ -83,8 +83,8 @@
     "characterFrames": 148,
     "fireFrames": 48,
     "enemyFrames": 88,
-    "fxFrames": 35,
-    "totalFrames": 394,
+    "fxFrames": 45,
+    "totalFrames": 404,
     "bossFrames": 43,
     "envFrames": 32
   },
@@ -159,7 +159,8 @@
       "fx_hit.png",
       "fx_crit.png",
       "fx_burst.png",
-      "fx_levelup.png"
+      "fx_levelup.png",
+      "fx_flare.png"
     ],
     "playable": [
       "demo_battle.html"
@@ -772,6 +773,10 @@
     {
       "version": "v0.7",
       "note": "环境动画 4 组 32 帧 + 升级特效 12 帧"
+    },
+    {
+      "version": "v0.10",
+      "note": "爆燃专用特效 flare；levelup 去实心圆改星芒"
     }
   ],
   "enemyFrame": {

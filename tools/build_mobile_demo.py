@@ -100,7 +100,7 @@ def collect(asset_dir, outdir):
                 os.path.join(asset_dir, f"enemy_{name}_{act}.png"))
     for lv in (1, 2, 3, 4):
         A[f"fire{lv}"] = data_uri(os.path.join(asset_dir, f"fire_lv{lv}.png"))
-    for fx in ("slash", "hit", "crit", "burst", "levelup"):
+    for fx in ("slash", "hit", "crit", "burst", "levelup", "flare"):
         A[f"fx_{fx}"] = data_uri(os.path.join(asset_dir, f"fx_{fx}.png"))
     return A
 
@@ -220,8 +220,8 @@ const party=[
 ];
 const EDEF={ash_rat:{hp:34,atk:5,spd:36,cw:48,ch:48,gold:3},
             ember_hound:{hp:110,atk:11,spd:22,cw:64,ch:64,gold:9}};
-const FXN={slash:5,hit:4,crit:6,burst:8,levelup:12};
-const FXC={slash:64,hit:32,crit:48,burst:48,levelup:64};
+const FXN={slash:5,hit:4,crit:6,burst:8,levelup:12,flare:10};
+const FXC={slash:64,hit:32,crit:48,burst:48,levelup:64,flare:64};
 
 function popup(x,y,t,c){pops.push({x,y,text:t,color:c,life:0});}
 function addFx(k,x,y,life){fx.push({k,x,y,t:0,life:life||0.45});}
@@ -282,7 +282,7 @@ function tryFlare(){
   if(flareWin>0 && flareT<=0){
     flareT=10;
     flareWin=0;
-    addFx('levelup', FIRE_X+24, GROUND-50, 0.8);
+    addFx('flare', FIRE_X+24, GROUND-56, 0.7);
     say('爆燃！产出 ×'+FM.flareMult().toFixed(1));
     return true;
   }

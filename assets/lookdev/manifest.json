@@ -1,6 +1,6 @@
 {
   "project": "长夜 Long Night",
-  "kind": "look-dev + 可跑原型 v0.4",
+  "kind": "可跑原型 v0.15",
   "date": "2026-12-08",
   "engine": "Phaser 3 / PixiJS",
   "internalResolution": [
@@ -81,12 +81,12 @@
   },
   "stats": {
     "characterFrames": 148,
-    "fireFrames": 48,
     "enemyFrames": 88,
-    "fxFrames": 45,
-    "totalFrames": 404,
     "bossFrames": 43,
-    "envFrames": 32
+    "fireFrames": 48,
+    "envFrames": 32,
+    "fxFrames": 45,
+    "totalFrames": 404
   },
   "groups": {
     "hero": [
@@ -775,8 +775,36 @@
       "note": "环境动画 4 组 32 帧 + 升级特效 12 帧"
     },
     {
+      "version": "v0.8",
+      "note": "修正背景悬空光弧"
+    },
+    {
+      "version": "v0.9",
+      "note": "爆燃提示圈改柔和光晕"
+    },
+    {
       "version": "v0.10",
       "note": "爆燃专用特效 flare；levelup 去实心圆改星芒"
+    },
+    {
+      "version": "v0.11",
+      "note": "爆燃特效对齐柴堆根部"
+    },
+    {
+      "version": "v0.12",
+      "note": "爆燃改为火焰升档"
+    },
+    {
+      "version": "v0.13",
+      "note": "环带一闭环：Boss 接入副本"
+    },
+    {
+      "version": "v0.14",
+      "note": "升级反馈改按钮高亮"
+    },
+    {
+      "version": "v0.15",
+      "note": "调试模式"
     }
   ],
   "enemyFrame": {
@@ -798,5 +826,6 @@
   "bossFrame": [
     128,
     128
-  ]
+  ],
+  "targetFrames": 766
 }

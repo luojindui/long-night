@@ -115,7 +115,10 @@ const CAMP_FEET = 348;
 function partyFeetY(i){
   return (typeof mode!=='undefined' && mode!=='camp') ? PARTY_FEET[i] : CAMP_FEET;
 }
-function partyX(i){ return PARTY_XS[i]; }
+const CAMP_XS=[46,92,138,184];   // 营地：横向排开围着火堆
+function partyX(i){
+  return (typeof mode!=='undefined' && mode!=='camp') ? PARTY_XS[i] : CAMP_XS[i];
+}
 const DRAW_ORDER=[1,3,0,2];   // 先画后排，再画前排
 // 角色不再有血量（守城只守墙）：只保留攻击与动作状态
 const party=[

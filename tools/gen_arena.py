@@ -25,8 +25,8 @@ W, H = 360, 360
 # 台面几何（相对本图顶部）
 BACK_Y = 150          # 后缘 y
 FRONT_Y = 300         # 前缘 y
-BACK_L, BACK_R = 18, 342
-FRONT_L, FRONT_R = -22, 382
+BACK_L, BACK_R = -40, 400
+FRONT_L, FRONT_R = -40, 400
 RIM = 5               # 后缘边框厚度
 THICK = 10            # 台体厚度
 

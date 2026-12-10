@@ -26,7 +26,7 @@ sys.path.insert(0, "/".join(__file__.split("/")[:-1]))
 from pixel_core import Canvas, hx, mix
 
 SS = 2                      # 超采样倍率：先画 2× 再缩小，得到像素级细节
-W, H = 32, 128
+W, H = 32, 148
 
 STATES = {0: "wall_full", 1: "wall_crack1", 2: "wall_crack2", 3: "wall_rubble"}
 
@@ -48,65 +48,60 @@ def _brick_offsets(row: int) -> int:
 
 
 def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
-    """城墙段 32×128。
+    """城墙段 32×148（从下到上：墙身 → 顶面走道 → 垛口）
 
     造型要点：
-      * 顶部垛口（merlon）占 16px，明显可辨 —— 这是「城墙」和「砖墙」的分界
-      * 底部加厚（batter）：越靠下越宽 1~2px，有受力感
-      * 石层错缝 + 每层明暗微差，避免死板
-      * 墙根压暗 + 苔藓
+      * **顶面走道**：朝上受光，比墙身亮一档，带横向砖缝 —— 这是「平面上的立体墙」的关键
+      * 垛口立在走道之上，缺口**透明**
+      * 墙身错缝砖 + 墙根压暗 + 苔藓
     """
     big = Canvas(W * SS, H * SS)
     rng = np.random.default_rng(seed)
 
-    MERLON_H = 16          # 垛口区高度（1x 像素）
+    MERLON_H = 11
+    WALK_H = 12
+    TOP_TOTAL = MERLON_H + WALK_H if crenel else 0
     brick_h = 10
     brick_w = 16
 
-    # ---------- 墙身（从垛口下沿到底）
-    body_top = MERLON_H if crenel else 0
-    rows = int((H - body_top) / brick_h) + 1
+    # ================= 1) 墙身（从 TOP_TOTAL 到底）=================
+    rows = int((H - TOP_TOTAL) / brick_h) + 1
     for row in range(rows):
-        y = (body_top + row * brick_h) * SS
+        y = (TOP_TOTAL + row * brick_h) * SS
         off = (row % 2) * (brick_w // 2) * SS
         for bx in range(-1, 4):
             x = int(bx * brick_w * SS + off)
             base = mix(STONE, STONE_L, 0.04 + rng.random() * 0.14)
             big.rect(x + SS, y + SS, brick_w * SS - SS, brick_h * SS - SS, base)
-            big.rect(x + SS, y + SS, brick_w * SS - SS, SS, STONE_L)      # 上缘受光
+            big.rect(x + SS, y + SS, brick_w * SS - SS, SS, STONE_L)                 # 上缘受光
             big.rect(x + SS, y + brick_h * SS - SS, brick_w * SS - SS, SS, STONE_D)  # 下缘阴影
-            big.rect(x, y, brick_w * SS, SS, MORTAR)                      # 灰缝
+            big.rect(x, y, brick_w * SS, SS, MORTAR)                                 # 灰缝
 
-    # ---------- 垛口区：垛与缺口交替，缺口必须**透明**（能看到天空）
+    # ================= 2) 顶面走道（朝上受光）=================
     if crenel:
-        # 先铺一道横向石带（垛口底座）
-        base_h = 5
-        for yy in range(MERLON_H - base_h, MERLON_H):
-            big.rect(0, yy * SS, W * SS, SS, STONE if yy > MERLON_H - base_h + 1 else STONE_L)
-        big.rect(0, (MERLON_H - base_h) * SS, W * SS, SS, STONE_HI)
-        # 垛（merlon）：两座，中间与两侧留空
-        merlons = [(0, 12), (19, 13)]      # 缺口更宽，垛更明显
-        for mx, mw in merlons:
+        wy0 = MERLON_H
+        for yy in range(WALK_H):
+            t = yy / WALK_H
+            col = mix(STONE_HI, STONE_L, t)      # 上缘最亮 → 下缘渐暗 = 受光衰减
+            big.rect(0, (wy0 + yy) * SS, W * SS, SS, col)
+        # 横向砖缝
+        for yy in range(2, WALK_H, 3):
+            big.rect(0, (wy0 + yy) * SS, W * SS, SS, mix(STONE_HI, STONE_D, 0.42))
+        # 走道下沿压暗（与墙身交界）
+        big.rect(0, (wy0 + WALK_H - 1) * SS, W * SS, SS, STONE_D)
+
+    # ================= 3) 垛口（最上，缺口透明）=================
+    if crenel:
+        for mx, mw in ((0, 12), (19, 13)):
             x0, w0 = mx * SS, mw * SS
-            top = (MERLON_H - base_h - 11) * SS   # 垛顶
-            hgt = MERLON_H * SS - top
-            big.rect(x0, top, w0, hgt, STONE)
-            big.rect(x0, top, w0, SS, STONE_HI)            # 垛顶受光
-            big.rect(x0, top, SS, hgt, STONE_L)            # 左缘受光
-            big.rect(x0 + w0 - SS, top, SS, hgt, STONE_D)  # 右缘阴影
-            # 垛顶撒一点苔
-            if mx % 2 == 0:
-                big.rect(x0 + 2 * SS, top, SS, SS, MOSS)
+            mh = MERLON_H * SS
+            big.rect(x0, 0, w0, mh, STONE)
+            big.rect(x0, 0, w0, SS, STONE_HI)          # 垛顶受光
+            big.rect(x0, 0, SS, mh, STONE_L)           # 左缘受光
+            big.rect(x0 + w0 - SS, 0, SS, mh, STONE_D) # 右缘阴影
+            big.rect(x0 + 2 * SS, 0, SS, SS, MOSS)
 
-    # ---------- 底部加厚（batter）：把最底部几行整体外扩，形成梯形基座
-    for k in range(7):
-        y = (H - 1 - k) * SS
-        extra = (7 - k) // 2 + 1          # 1..4 px
-        for xx in range(0, extra * SS):
-            big.rect(xx, y, SS, SS, STONE_D if xx < extra * SS - SS else STONE)
-            big.rect(W * SS - SS - xx, y, SS, SS, STONE_D if xx < extra * SS - SS else STONE)
-
-    # ---------- 墙根压暗
+    # ================= 4) 墙根压暗 =================
     for k in range(14):
         y = (H - 1 - k) * SS
         f = 0.45 * (1 - k / 14)
@@ -115,12 +110,12 @@ def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
         for i in range(3):
             row_px[mask, i] = (row_px[mask, i] * (1 - f)).astype(np.uint8)
 
-    # ---------- 破损
+    # ================= 5) 破损 =================
     if state >= 1:
         n_crack = {1: 2, 2: 4, 3: 5}[state]
         for _ in range(n_crack):
             x = int(rng.integers(3 * SS, (W - 6) * SS))
-            y = int(rng.integers(6 * SS, 20 * SS))
+            y = int(rng.integers(TOP_TOTAL * SS + 6 * SS, TOP_TOTAL * SS + 24 * SS))
             ln = int(rng.integers(10, 22) * SS)
             for i in range(ln):
                 if i % (3 * SS) == 0:
@@ -137,8 +132,9 @@ def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
             if xx % (4 * SS) == 0:
                 hh = remove_base + int(rng.integers(-4, 4) * SS)
             heights.append(max(SS, min(H * SS - 2 * SS, hh)))
-        sm = [sum(heights[max(0, i - 2):min(len(heights), i + 3)]) // len(heights[max(0, i - 2):min(len(heights), i + 3)])
-              for i in range(len(heights))]
+        n = len(heights)
+        sm = [sum(heights[max(0, i - 2):min(n, i + 3)]) // len(heights[max(0, i - 2):min(n, i + 3)])
+              for i in range(n)]
         for xx in range(W * SS):
             for yy in range(sm[xx]):
                 big.a[yy, xx, 3] = 0
@@ -152,7 +148,7 @@ def draw_wall(state: int = 0, crenel: bool = True, seed: int = 5) -> Canvas:
             r = int(rng.integers(1, 3) * SS)
             big.ellipse(x, y, r, int(r * 0.7) + 1, mix(STONE, INK, 0.15))
 
-    # ---------- 苔藓
+    # ================= 6) 苔藓 =================
     for _ in range(int(rng.integers(5, 12))):
         x = int(rng.integers(0, W * SS))
         y = int(rng.integers(int(H * SS * 0.4), H * SS))

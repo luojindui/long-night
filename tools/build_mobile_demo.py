@@ -234,31 +234,22 @@ const CLASSES=['guard','lantern','blade','spark'];
 // 队形：前排 2 人踩地平线，后排 2 人抬高 20px 并压暗，形成纵深
 // back:true 的画在后面且更暗（空气透视），不缩放（像素画非整数缩放会糊）
 // 角色站位：x + 脚底相对台面前缘的偏移（dy 越负=越靠后=越远）
-const PARTY_POS=[
-  {x:60,  dy:-16},   // 守火者  中后（避开 x0..48 的篝火）
-  {x:100, dy: -6},   // 提灯者  中
-  {x:140, dy:-20},   // 燃刃    后
-  {x:178, dy: -2},   // 流萤    前
-];
-const PARTY_POS_BOSS=[
-  {x:44,  dy:-16},
-  {x:90,  dy: -6},
-  {x:136, dy:-20},
-  {x:180, dy: -2},
-];
-function partyPos(i){ return PARTY_POS[i]; }
-function partyFeetY(i){ return (typeof ARENA_FRONT_Y!=='undefined'?ARENA_FRONT_Y:344) + PARTY_POS[i].dy; }
-function partyX(i){ return partyPos(i).x; }
+// 角色竖向排列（微斜列）：x 相近，脚底 y 递进 = 纵深
+const PARTY_XS=[44,54,64,74];
+const PARTY_FEET=[238,278,316,350];
+function partyFeetY(i){ return PARTY_FEET[i]; }
+function partyX(i){ return PARTY_XS[i]; }
 const DRAW_ORDER=[1,3,0,2];   // 先画后排，再画前排
+// 角色不再有血量（守城只守墙）：只保留攻击与动作状态
 const party=[
-  {cls:'guard',hp:120,maxhp:120,atk:9,cd:0,cdMax:1.15,anim:-1,deathT:-1},
-  {cls:'lantern',hp:90,maxhp:90,atk:6,cd:0,cdMax:1.35,anim:-1,deathT:-1},
-  {cls:'blade',hp:80,maxhp:80,atk:14,cd:0,cdMax:0.95,anim:-1,deathT:-1},
-  {cls:'spark',hp:75,maxhp:75,atk:11,cd:0,cdMax:1.05,anim:-1,deathT:-1},
+  {cls:'guard',  atk:9, cd:0, cdMax:1.15, anim:-1},
+  {cls:'lantern',atk:6, cd:0, cdMax:1.35, anim:-1},
+  {cls:'blade',  atk:14,cd:0, cdMax:0.95, anim:-1},
+  {cls:'spark',  atk:11,cd:0, cdMax:1.05, anim:-1},
 ];
 // ---- 守城参数（D-08 定案）
-const WALL_SEG_N=3, WALL_SEG_W=32, WALL_H=128;
-const WALL_X=212;                       // 城墙左缘
+const WALL_SEG_N=2, WALL_SEG_W=32, WALL_H=148;
+const WALL_X=130;                       // 城墙左缘（左移，给怪物腾出 166px）
 // 台面在屏幕上的范围：arena 图内 backY=214 / frontY=292，贴到 BAND_Y=52
 const ARENA_BACK_Y = BAND_Y + 150;      // 202
 const ARENA_FRONT_Y = BAND_Y + 300;     // 352
@@ -354,7 +345,7 @@ function buy(k){
 
 // ================= 战斗 =================
 let battleKind='expedition';   // expedition | dungeon
-let bossSpawned=false, bossRef=null, victory=false;
+let bossSpawned=false, bossRef=null, victory=false, battleEnded=false;
 // 城墙状态
 let wall={hp:WALL_BASE_HP, maxhp:WALL_BASE_HP, broken:false,
           shield:0,           // 庇护剩余秒数
@@ -383,9 +374,8 @@ function damageWall(amount){
   if(wall.shield>0) return 0;            // 庇护：完全免伤
   const real=Math.max(1, Math.round(amount*(1-wallDmgReduce())));
   wall.hp=Math.max(0, wall.hp-real);
-  // 受击闪白：破损最重的那一段
-  const st=wallSegStates();
-  let idx=2; for(let i=0;i<3;i++) if(st[i]>0){idx=i;break;}
+  // 受击闪白：固定最右段（怪都在右侧打墙）
+  const idx=WALL_SEG_N-1;
   wall.hitFlash[idx]=0.12;
   // 碎石粒子
   for(let k=0;k<4;k++){
@@ -397,6 +387,7 @@ function damageWall(amount){
     wall.broken=true;
     addFx('wallshatter', WALL_X+WALL_SEG_W*1.5, WALL_BASE_Y-WALL_H*0.55, 0.55);
     say('城墙被攻破了！');
+    shakeT=0.3;
     // 正在砸墙的敌人立刻转为向角色推进
     for(const en of enemies){
       if(en.state==='attack_wall'){ en.state='move'; en.t=0; }
@@ -417,10 +408,13 @@ function startBattle(kind){
   battleKind=kind||'expedition';
   mode='battle'; enemies=[];fx=[];pops=[];
   wave=1;kills=0;runGold=0;battleT=0;spawnT=0.4;lastWaveKills=0;
-  bossSpawned=false;bossRef=null;victory=false;
-  for(const p of party){p.hp=p.maxhp;p.cd=0;p.anim=-1;p.deathT=-1;p.hurtT=0;}
+  bossSpawned=false;bossRef=null;victory=false;battleEnded=false;
+  for(const p of party){p.cd=0;p.anim=-1;}
   atkBuffT=0; atkBuffMul=1;
-  wall={hp:wallMaxHp(), maxhp:wallMaxHp(), broken:false, shield:0,
+  const wmax = battleKind==='endless'
+      ? Math.max(200, Math.round(wallMaxHp()*0.7))   // 无尽：墙更薄
+      : wallMaxHp();
+  wall={hp:wmax, maxhp:wmax, broken:false, shield:0,
         hitFlash:[0,0,0], repairT:0};
   say(battleKind==='dungeon'?'攻打据点':'远征开始');
 }
@@ -447,7 +441,7 @@ function endBattle(wiped){
 let result=null;
 function backToCamp(){
   mode='camp';enemies=[];fx=[];pops=[];
-  for(const p of party){p.hp=p.maxhp;p.deathT=-1;p.anim=-1;}
+  for(const p of party){p.anim=-1;}
 }
 // ================= 调试模式 =================
 const dbg={open:false, speed:1};
@@ -474,6 +468,7 @@ function syncDbgRefs(){}
 
 let skillCdBase=0;
 let atkBuffT=0, atkBuffMul=1;
+let shakeT=0;   // 破墙屏震
 let lastWaveKills=0;
 
 // ---- 旅人系统（GDD 第 9 章，让「灯柱」升级有实际效果）
@@ -532,7 +527,7 @@ function castSkill(i){
   skillCd=[2.2,2.8,3.2,4.0][i];
   const NAME=['断燃斩','燃灯','庇护','提灯冲击'];
   say(NAME[i]+'！');
-  for(const p of party) if(p.hp>0) p.anim=0;
+  for(const p of party) p.anim=0;
 
   // --- 0 断燃斩：纯单体伤害（D-08d 保持纯输出）
   if(i===0){
@@ -609,7 +604,6 @@ function update(dt){
 
   for(const p of party){ if(p.hurtT>0) p.hurtT-=dt; }
   if(mode==='camp'){
-    for(const p of party) p.hp=Math.min(p.maxhp,p.hp+3*dt);
     // 旅人：到访 → 停留 30 秒 → 离开
     if(traveler){
       travelerT-=dt;
@@ -639,7 +633,6 @@ function update(dt){
   }
 
   for(const p of party){
-    if(p.hp<=0){ if(p.deathT>=0)p.deathT+=dt; continue; }
     if(p.anim>=0){p.anim+=dt*12; if(p.anim>=6)p.anim=-1;}
     p.cd-=dt;
     if(p.cd<=0){
@@ -703,8 +696,8 @@ function update(dt){
         const cd = e.phase===2?1.1:1.7;
         if(e.t>cd){
           e.t=0;
-          const alive=party.filter(p=>p.hp>0);
-          if(alive.length){
+          {
+            const alive=[0,1,2,3];
             // 群体震地：打所有人
             const hitAll = Math.random()<0.45;
             const tgtList = hitAll?alive:[alive[alive.length-1]];
@@ -747,8 +740,8 @@ function update(dt){
       e.anim=Math.floor(e.t*10)%6;
       if(e.t>1.5){
         e.t=0;
-        const alive=party.filter(p=>p.hp>0);
-        if(alive.length){
+        {
+          const alive=[0,1,2,3];
           const tgt=alive[alive.length-1];
           const dmg=Math.round(e.atk*(0.85+Math.random()*0.3));
           tgt.hp=Math.max(0,tgt.hp-dmg);
@@ -767,12 +760,14 @@ function update(dt){
   enemies=enemies.filter(e=>!e.dead);
 
   // 失败条件：城墙已破 **且** 角色全灭（D-08b）
-  if(wall.broken && party.every(p=>p.hp<=0) && party.every(p=>p.deathT>1.1)) endBattle(true);
+  // 城墙血量归零 = 立即失败（角色无血量）
+  if(wall.hp<=0 && !battleEnded){ battleEnded=true; endBattle(true); }
 
   // 城墙状态衰减
   for(let i=0;i<3;i++) if(wall.hitFlash[i]>0) wall.hitFlash[i]-=dt;
   if(wall.shield>0) wall.shield-=dt;
   if(atkBuffT>0) atkBuffT-=dt;
+  if(shakeT>0) shakeT-=dt;
   if(wall.repairT>0){
     wall.repairT-=dt;
     if(wall.repairTarget!==undefined && wall.hp<wall.repairTarget){
@@ -832,6 +827,7 @@ function btnBoxes(){
     {x:188,y:452,w:128,h:58,act:()=>backToCamp()},
   ];
   BTN.fire={x:FIRE_X-14,y:GROUND-104,w:78,h:116};
+  BTN.retreat={x:LW-78,y:646,w:66,h:26};
   // 调试面板：4 列 × 4 行
   DBG_TOGGLE={x:12,y:LH-52,w:26,h:26};
   DBG_POS=[];
@@ -879,7 +875,7 @@ cv.addEventListener('pointerdown',e=>{
     const a=hit(BTN.action,p); if(a){
       if(a.i===1){ startBattle('expedition'); return; }   // 远征
       if(a.i===2){ startBattle('dungeon'); return; }      // 副本
-      if(a.i===3){ startBattle('expedition'); return; }   // 无尽（暂同远征）
+      if(a.i===3){ startBattle('endless'); return; }      // 无尽
       if(a.i===0){ // 添柴
         const add=Math.min(20, FM.cap()-S.wood);
         if(add>0){S.wood+=add;say('添柴 +'+Math.round(add));}else say('柴仓已满');
@@ -888,6 +884,7 @@ cv.addEventListener('pointerdown',e=>{
     }
     const u=hit(BTN.upgrade,p); if(u){u.act();return;}
   }else if(mode==='battle'){
+    if(BTN.retreat && hit([BTN.retreat],p)){ endBattle(false); return; }
     const s=hit(BTN.skill,p); if(s)s.act();
   }
 },{passive:false});
@@ -908,6 +905,10 @@ function groundShadow(cx, feetY, w){
 
 function render(){
   ctx.setTransform(SC,0,0,SC,0,0);
+  if(shakeT>0){
+    const k=shakeT/0.3;
+    ctx.translate((Math.random()-0.5)*6*k, (Math.random()-0.5)*6*k);
+  }
   ctx.imageSmoothingEnabled=false;
   ctx.clearRect(0,0,LW,LH);
 
@@ -921,7 +922,8 @@ function render(){
   ctx.fillRect(0,0,LW,BAND_Y);
   ctx.fillRect(0,BAND_Y+BAND_H,LW,LH-BAND_Y-BAND_H);
 
-  // 篝火：按火焰等级选档，光晕半径随等级变化
+  // 篝火：**只在营地绘制**（战斗中零机制作用，已移除）
+  if(mode==='camp'){
   const tier=FM.fireTier();
   const lr = S_state==='ember' ? 40 : FM.lightRadius();
   ctx.save();
@@ -970,8 +972,10 @@ function render(){
       ctx.restore();
     }
   }
+  }  // end if(mode==='camp') 篝火
+
   // 爆燃窗口提示：柔和脉动光晕（不要实心硬边圆，会像贴了个圆片）
-  if(flareWin>0){
+  if(mode==='camp' && flareWin>0){
     const k=0.5+0.5*Math.sin(elapsed*7);
     const fr=34+k*12;
     ctx.save();
@@ -1010,36 +1014,15 @@ function render(){
     text('旅人', tx+12, ty-48+bob, 7, '#FFCD75', 'center');
   }
 
-  // 队伍（按脚底 y 决定纵深：y 越小越靠后，先画后排）
-  const order=[...Array(4).keys()].sort((a,b)=>partyFeetY(a)-partyFeetY(b));
+  // 队伍（竖向排列：按脚底 y 从小到大画，远的先画被近的遮挡）
+  const order=[0,1,2,3].sort((a,b)=>partyFeetY(a)-partyFeetY(b));
   for(const i of order){
-    const p=party[i], pos=partyPos(i), x=pos.x, feetY=partyFeetY(i);
-    const back = pos.dy <= -12;          // 明显靠后的压暗一点
+    const p=party[i], x=partyX(i), feetY=partyFeetY(i);
     const lunge = p.anim>=0 ? Math.sin(Math.min(1,p.anim/5)*Math.PI)*3 : 0;
-    const recoil = p.hurtT>0 ? -Math.sin(p.hurtT/0.22*Math.PI)*2 : 0;
-    const dx = Math.round(lunge+recoil);
-    let key='c_'+p.cls+'_idle',idx=Math.floor(elapsed*6+i)%6,skip=false;
-    if(p.hp<=0&&p.deathT>=0){
-      if(p.deathT>=0.90) skip=true;
-      else{key='c_'+p.cls+'_death';idx=Math.min(7,Math.floor(p.deathT*9));}
-    }else if(p.hurtT>0){
-      key='c_'+p.cls+'_hurt'; idx=Math.min(2,Math.floor((0.22-p.hurtT)/0.22*3));
-    }else if(p.anim>=0){
-      key='c_'+p.cls+'_attack'; idx=Math.min(5,Math.floor(p.anim));
-    }
-    if(!skip){
-      groundShadow(x+24, feetY, 13);
-      if(back){ ctx.save(); ctx.globalAlpha=0.82;
-        cell(key,idx,x+dx,feetY-47,48,48,false); ctx.restore(); }
-      else cell(key,idx,x+dx,feetY-47,48,48,false);
-    }
-    // 队伍血条：只在城墙已破时显示（墙在时角色完全免伤，显示会误导）
-    if(wall.broken && p.hp>0){
-      const bw=24,bx=x+12,by=feetY-58;
-      ctx.fillStyle='rgba(10,12,19,.85)';ctx.fillRect(bx-1,by-1,bw+2,4);
-      ctx.fillStyle=p.hp>p.maxhp*0.35?'#38B764':'#EF7D57';
-      ctx.fillRect(bx,by,bw*(p.hp/p.maxhp),2.5);
-    }
+    let key='c_'+p.cls+'_idle', idx=Math.floor(elapsed*6+i)%6;
+    if(p.anim>=0){ key='c_'+p.cls+'_attack'; idx=Math.min(5,Math.floor(p.anim)); }
+    groundShadow(x+24, feetY, 13);
+    cell(key,idx,x+Math.round(lunge),feetY-47,48,48,false);
   }
 
 
@@ -1082,7 +1065,8 @@ function render(){
       ctx.restore(); }
     else cell('e_'+e.type+'_'+act,e.anim,e.x,e.feetY-e.ch+4,e.cw,e.ch,false);
     if(e.hp>0&&e.state!=='death'){
-      const bw=e.cw*0.62,bx=e.x+(e.cw-bw)/2,by=e.feetY-e.ch-6;
+      const bw=Math.min(e.cw*0.62, 40); let bx=e.x+(e.cw-bw)/2; const by=e.feetY-e.ch-6;
+      bx=Math.max(2, Math.min(LW-bw-2, bx));
       ctx.fillStyle='rgba(10,12,19,.85)';ctx.fillRect(bx-1,by-1,bw+2,4);
       ctx.fillStyle='#B13E53';ctx.fillRect(bx,by,bw*Math.max(0,e.hp/e.maxhp),2.5);
     }
@@ -1224,7 +1208,9 @@ function drawHUD(){
       text(S_LABELS[b.i],b.x+b.w/2,b.y+b.h/2,14,
         ready?(b.i===3?'#FFCD75':'#F4F4F4'):'#4A5468','center',true);
     }
-    text('撤退（结算）',LW-52,660,9,'#8A94AC','center');
+    // 撤退按钮（可点）
+    roundRect(LW-78,646,66,26,8,'rgba(51,60,87,.92)','#566C86',1.2);
+    text('撤退',LW-45,659,10,'#F4F4F4','center',true);
   }
 
   if(hintT>0){

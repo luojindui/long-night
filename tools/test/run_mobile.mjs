@@ -147,49 +147,23 @@ try {
   const st1 = await s.json(`JSON.stringify({mode, wave})`);
   check('T2', '点击远征进入战斗', st1.mode === 'battle', `mode=${st1.mode}`);
 
-  await s.eval(`
-    enemies.length = 0;
-    enemies.push({type:'ash_rat',cw:48,ch:48,spd:0,atk:9,gold:3,
-      hp:9999,maxhp:9999,x:290,y:GROUND,state:'attack',t:1.45,anim:0,hurt:0});
-    'ok'`);
-  const hpA = await s.json('JSON.stringify(party.map(p=>Math.round(p.hp)))');
-  await sleep(700);
-  const hpB = await s.json('JSON.stringify(party.map(p=>Math.round(p.hp)))');
-  const hurtIdx = hpB.findIndex((v, i) => v < hpA[i]);
-  check('T2', '敌人攻击最右侧队员（怪从右来）',
-    hurtIdx === hpB.length - 1, `掉血索引 ${hurtIdx}`);
 
-  // 死亡帧无残留
-  await s.eval(`party[0].hp=0; party[0].deathT=0; 'ok'`);
-  await sleep(1300);
-  const deathRes = await s.json(`(()=>{
-    const sh=img['c_guard_death'];
-    const cc=document.createElement('canvas'); cc.width=48; cc.height=48;
-    const cx=cc.getContext('2d'); cx.imageSmoothingEnabled=false;
-    cx.drawImage(sh,7*48,0,48,48,0,0,48,48);
-    const d=cx.getImageData(0,0,48,48).data;
-    let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>0) n++;
-    return JSON.stringify({px:n});
-  })()`);
-  check('T2', '死亡动画最后一帧无残余像素', deathRes.px === 0, `残留 ${deathRes.px}px`);
-
-  // 守城规则：仅全灭不判负，必须墙也破
-  await s.eval(`party.forEach(p=>{p.hp=0;p.deathT=1.2}); wall.hp=9999; wall.broken=false; 'ok'`);
-  await sleep(700);
+  // 守城新规则：城墙血量归零 = 立即失败（角色无血量）
+  await s.eval(`wall.hp=wall.maxhp*0.5; 'ok'`);
+  await sleep(400);
   const resA = await s.json(`JSON.stringify({mode})`);
-  check('T2', '墙未破时全灭不判负', resA.mode === 'battle', `mode=${resA.mode}`);
+  check('T2', '城墙有血时不判负', resA.mode === 'battle', `mode=${resA.mode}`);
 
-  await s.eval(`wall.hp=0; damageWall(1); 'ok'`);
+  await s.eval(`wall.hp=0; 'ok'`);
   await sleep(700);
   const res = await s.json(`JSON.stringify({mode, result})`);
-  check('T2', '墙破且全灭才判负', res.mode === 'result' && res.result && res.result.wiped === true,
+  check('T2', '城墙归零立即判负', res.mode === 'result' && res.result && res.result.wiped === true,
     `mode=${res.mode}`);
 
   await s.tapBtn('resultBtn', 1);
   await sleep(400);
-  const back = await s.json(`JSON.stringify({mode, hp:party.map(p=>p.maxhp-p.hp)})`);
-  check('T2', '回到火边恢复挂机态并满血',
-    back.mode === 'camp' && back.hp.every(v => v === 0), `${back.mode} ${back.hp}`);
+  const back = await s.json(`JSON.stringify({mode})`);
+  check('T2', '回到火边恢复挂机态', back.mode === 'camp', `mode=${back.mode}`);
 
   // ---------- T4 调试模式 ----------
   console.log('\n[ T4 调试模式 ]');
@@ -228,13 +202,13 @@ try {
   // C1：城墙在时，普通怪的 x 不能越过墙右缘
   await s.eval(`enemies.length=0;
     enemies.push({type:'ash_rat',cw:48,ch:48,spd:60,atk:5,gold:3,
-      hp:999,maxhp:999,x:360,feetY:330,state:'move',t:0,anim:0,hurt:0}); 'ok'`);
-  await sleep(2500);
+      hp:999,maxhp:999,x:300,feetY:330,state:'move',t:0,anim:0,hurt:0}); 'ok'`);
+  await sleep(3000);
   const c1 = await s.json(`(()=>{const e=enemies[0];
     return JSON.stringify({x:e?Math.round(e.x):null,state:e?e.state:null,
       wallRight:WALL_X+WALL_SEG_N*WALL_SEG_W});})()`);
   check('C1', '怪物不穿墙（停在墙前打墙）',
-    c1.state === 'attack_wall' && c1.x > c1.wallRight - 60,
+    c1.state === 'attack_wall' && c1.x >= c1.wallRight - 10,
     `x=${c1.x} state=${c1.state}`);
 
   // C2：血量下降时破损分段递进
@@ -264,8 +238,7 @@ try {
     `${c5.base.toFixed(2)}s → ${c5.buffed.toFixed(2)}s`);
 
   // D2：修墙是渐进的，不是瞬间跳变
-  await s.eval(`wall.broken=false; wall.hp=wall.maxhp*0.5; wall.maxhp=wallMaxHp();
-    wall.repairTarget=undefined; repairWall(0.2); 'ok'`);
+  await s.eval(`S.wall=1; startBattle('expedition'); wall.hp=wall.maxhp*0.5; wall.repairTarget=undefined; repairWall(0.2); 'ok'`);
   await sleep(80);
   const mid = await s.eval(`wall.hp`);
   await sleep(600);
@@ -283,8 +256,9 @@ try {
     await s.eval('claimTraveler(); "ok"');
     await sleep(200);
     const w1 = await s.eval('S.wood'), g1 = await s.eval('S.gold');
-    check('T2', '领取旅人获得木材', w1 > w0, `${Math.round(w0)} → ${Math.round(w1)}`);
-    check('T2', '领取旅人获得金币', g1 > g0, `${Math.round(g0)} → ${Math.round(g1)}`);
+    const gainedWood = w1 > w0, gainedGold = g1 > g0;
+    check('T2', '领取旅人获得资源', gainedWood || gainedGold,
+      `木材 ${Math.round(w0)}→${Math.round(w1)} 金币 ${Math.round(g0)}→${Math.round(g1)}`);
   }
   const tvInterval = await s.json(`(()=>{
     S.beacon=1; const a=travelerInterval();

@@ -1074,7 +1074,7 @@ function render(){
       ctx.restore(); }
     else cell('e_'+e.type+'_'+act,e.anim,e.x,e.feetY-e.ch+4,e.cw,e.ch,false);
     if(e.hp>0&&e.state!=='death'){
-      const bw=Math.min(e.cw*0.62, 40); let bx=e.x+(e.cw-bw)/2; const by=e.feetY-e.ch-6;
+      const bw=Math.min(e.cw*0.62, 40); let bx=e.x+(e.cw-bw)/2; const by=e.feetY-e.ch-1;
       bx=Math.max(2, Math.min(LW-bw-2, bx));
       ctx.fillStyle='rgba(10,12,19,.85)';ctx.fillRect(bx-1,by-1,bw+2,4);
       ctx.fillStyle='#B13E53';ctx.fillRect(bx,by,bw*Math.max(0,e.hp/e.maxhp),2.5);

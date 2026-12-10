@@ -256,9 +256,9 @@ const ARENA_FRONT_Y = BAND_Y + 300;     // 352
 const WALL_BASE_Y = ARENA_FRONT_Y - 24; // 城墙站在台面中前段 (328)
 const WALL_BASE_HP=1000;
 const WALL_DMG={ash_rat:20, twig_walker:25, ember_hound:45, tree_shade:50, boss:120};
-const EDEF={ash_rat:{hp:34,atk:5,spd:36,cw:48,ch:48,gold:3},
-            ember_hound:{hp:110,atk:11,spd:22,cw:64,ch:64,gold:9},
-            boss:{hp:900,atk:16,spd:30,cw:128,ch:128,gold:80}};
+const EDEF={ash_rat:{hp:34,atk:5,spd:58,cw:48,ch:48,gold:3},
+            ember_hound:{hp:110,atk:11,spd:38,cw:64,ch:64,gold:9},
+            boss:{hp:900,atk:16,spd:46,cw:128,ch:128,gold:80}};
 const BOSS_ANIM={idle:6,move:6,attack:8,death:10};
 const DUNGEON_WAVES=3;         // 副本：3 波小怪后出 Boss
 const FXN={slash:5,hit:4,crit:6,burst:8,levelup:12,flare:10,wallfix:10,wallshatter:10};

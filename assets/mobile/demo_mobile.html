@@ -318,6 +318,7 @@ function backToCamp(){
 }
 // ================= 调试模式 =================
 const dbg={open:false, speed:1};
+let codexOpen=false, codexPage=0;
 const DBG_BTNS=[
   {label:'暖意+1k',  act:()=>{S.warmth+=1000;}},
   {label:'暖意+10万',act:()=>{S.warmth+=100000;}},
@@ -703,6 +704,7 @@ function btnBoxes(){
   BTN.retreat={x:LW-78,y:646,w:66,h:26};
   // 调试面板：4 列 × 4 行
   DBG_TOGGLE={x:12,y:LH-52,w:26,h:26};
+  BTN.codex={x:LW-40,y:LH-52,w:26,h:26};
   DBG_POS=[];
   const dw=76, dh=40, dgx=6, dgy=8, cols=4;
   const totalW=cols*dw+(cols-1)*dgx;
@@ -735,6 +737,13 @@ cv.addEventListener('pointerdown',e=>{
     return;
   }
   if(DBG_TOGGLE&&hit([DBG_TOGGLE],p)&&mode==='camp'){ dbg.open=true; return; }
+  if(codexOpen){
+    if(p.y>300){ codexOpen=false; return; }
+    if(p.x<LW/2 && codexPage>0){ codexPage--; return; }
+    if(p.x>=LW/2 && (codexPage+1)*4<travelerLog.length){ codexPage++; return; }
+    return;
+  }
+  if(BTN.codex&&hit([BTN.codex],p)&&mode==='camp'){ codexOpen=true; codexPage=0; return; }
   if(mode==='offline'){ mode='camp'; offlineReport=null; save(); return; }
   if(mode==='result'){
     const b=hit(BTN.resultBtn,p); if(b)b.act(); return;
@@ -976,6 +985,7 @@ function render(){
   if(mode==='result') drawResult();
   if(mode==='offline') drawOffline();
   drawDebug();
+  drawCodex();
 }
 
 function drawHUD(){
@@ -1139,6 +1149,35 @@ function drawOffline(){
     text('柴烧完了，后半程只剩余烬',LW/2,py+232,9,'#EF7D57','center');
   roundRect(px+34,py+ph-76,pw-68,52,14,'rgba(255,205,117,.95)','#B48232',1.5);
   text('收下',LW/2,py+ph-50,15,'#1A1C2C','center',true);
+}
+
+function drawCodex(){
+  if(mode==='camp' && !codexOpen){
+    roundRect(BTN.codex.x,BTN.codex.y,BTN.codex.w,BTN.codex.h,6,'rgba(41,54,111,.9)','#566C86',1);
+    text('录',BTN.codex.x+13,BTN.codex.y+13,10,'#8A94AC','center',true);
+    return;
+  }
+  if(!codexOpen) return;
+  ctx.fillStyle='rgba(4,5,9,.92)'; ctx.fillRect(0,0,LW,LH);
+  roundRect(20,60,LW-40,300,14,'rgba(18,20,32,.98)','#29366F',2);
+  text('夜谈录',LW/2,86,16,'#FFCD75','center',true);
+  text('旅人留下的 '+travelerLog.length+' 条只言片语',LW/2,108,8,'#5C6B85','center');
+  if(!travelerLog.length){
+    text('还没有旅人留下话语',LW/2,200,10,'#5C6B85','center');
+  }else{
+    const per=4, start=codexPage*per;
+    for(let i=0;i<per;i++){
+      const idx=start+i; if(idx>=travelerLog.length) break;
+      const y=132+i*46;
+      roundRect(34,y,LW-68,40,8,'rgba(41,54,111,.55)',null);
+      text('「'+travelerLog[idx]+'」',LW/2,y+20,8,'#94B0C2','center');
+    }
+    const total=Math.ceil(travelerLog.length/per);
+    text((codexPage+1)+' / '+total,LW/2,340,8,'#5C6B85','center');
+    if(codexPage>0) text('← 上页',60,340,8,'#FFCD75','center');
+    if((codexPage+1)*4<travelerLog.length) text('下页 →',LW-60,340,8,'#FFCD75','center');
+  }
+  text('点击空白处关闭',LW/2,384,7,'#3E4A63','center');
 }
 
 function drawDebug(){

@@ -110,7 +110,11 @@ const CLASSES=['guard','lantern','blade','spark'];
 // 角色竖向排列（微斜列）：x 相近，脚底 y 递进 = 纵深
 const PARTY_XS=[44,54,64,74];
 const PARTY_FEET=[238,278,316,350];
-function partyFeetY(i){ return PARTY_FEET[i]; }
+// 营地：四人并排站在营地地面线上；战斗：竖排（脚底 y = 纵深）
+const CAMP_FEET = 348;
+function partyFeetY(i){
+  return (typeof mode!=='undefined' && mode!=='camp') ? PARTY_FEET[i] : CAMP_FEET;
+}
 function partyX(i){ return PARTY_XS[i]; }
 const DRAW_ORDER=[1,3,0,2];   // 先画后排，再画前排
 // 角色不再有血量（守城只守墙）：只保留攻击与动作状态
@@ -137,7 +141,13 @@ const DUNGEON_WAVES=3;         // 副本：3 波小怪后出 Boss
 const FXN={slash:5,hit:4,crit:6,burst:8,levelup:12,flare:10,wallfix:10,wallshatter:10};
 const FXC={slash:64,hit:32,crit:48,burst:48,levelup:64,flare:64,wallfix:128,wallshatter:64};
 
-function popup(x,y,t,c){pops.push({x:x+(Math.random()-0.5)*10,y:y-(Math.random()*8),text:t,color:c,life:0});}
+function popup(x,y,t,c){
+  // 防重叠：若附近已有飘字，向上错开
+  let dy=0;
+  for(const q of pops){ if(Math.abs(q.x-x)<22 && Math.abs(q.y-y-dy)<9) dy-=11; }
+  pops.push({x:Math.max(14,Math.min(LW-14,x+(Math.random()-0.5)*8)),
+             y:y-dy-(Math.random()*4),text:t,color:c,life:0});
+}
 function addFx(k,x,y,life){fx.push({k,x,y,t:0,life:life||0.45});}
 function say(t){hint=t;hintT=1.6;}
 
@@ -233,14 +243,14 @@ function wallDmgReduce(){
   return Math.min(0.6, 0.05*(S.wall-1));
 }
 function wallSegStates(){
-  // 整墙一个血池 → 按比例映射 3 段；破损集中在靠怪物一侧（右侧先坏）
-  if(wall.broken) return [3,3,3];
+  // 2 段墙：整墙一个血池，右段（靠怪物侧）先坏，共 4 档可辨
+  if(wall.broken) return [3,3];
   const r=wall.hp/wall.maxhp;
-  if(r>=0.75) return [0,0,0];
-  if(r>=0.55) return [0,0,1];
-  if(r>=0.35) return [0,1,2];
-  if(r>=0.15) return [1,2,2];
-  return [2,3,3];
+  if(r>=0.85) return [0,0];   // 完好
+  if(r>=0.60) return [0,1];   // 右段轻损
+  if(r>=0.35) return [1,2];   // 左轻 右重
+  if(r>=0.15) return [2,2];   // 双侧重损
+  return [2,3];               // 左重 右残
 }
 function damageWall(amount){
   if(wall.broken) return 0;
@@ -288,7 +298,7 @@ function startBattle(kind){
       ? Math.max(200, Math.round(wallMaxHp()*0.7))   // 无尽：墙更薄
       : wallMaxHp();
   wall={hp:wmax, maxhp:wmax, broken:false, shield:0,
-        hitFlash:[0,0,0], repairT:0};
+        hitFlash:[0,0], repairT:0};
   say(battleKind==='dungeon'?'攻打据点':'远征开始');
 }
 
@@ -423,7 +433,7 @@ function castSkill(i){
     atkBuffT=8; atkBuffMul=1.4;
     say('全队攻速提升');
     for(let pi=0;pi<4;pi++){
-      if(party[pi].hp>0){
+      {
         // 小火星而不是大十字
         for(let k=0;k<5;k++){
           fx.push({k:'debris', x:partyX(pi)+24+(Math.random()-0.5)*18,
@@ -472,6 +482,9 @@ function update(dt){
   elapsed+=dt;
   fireT+=dt; if(fireT>1/12){fireT=0;fireIdx=(fireIdx+1)%12;}
   if(hintT>0) hintT-=dt;
+  // 屏震/受击闪白等瞬时效果必须在这里衰减，否则 result/camp 提前 return 会永久卡住
+  if(shakeT>0) shakeT-=dt;
+  for(let i=0;i<wall.hitFlash.length;i++) if(wall.hitFlash[i]>0) wall.hitFlash[i]-=dt;
   if(mode==='offline') return;
 
   idleTick(dt*dbg.speed);             // 挂机产出（调试模式可加速）
@@ -511,7 +524,7 @@ function update(dt){
     p.cd-=dt;
     if(p.cd<=0){
       const alive=enemies.filter(e=>e.hp>0).sort((a,b)=>a.x-b.x);
-      if(alive.length&&alive[0].x<340){
+      if(alive.length&&alive[0].x+alive[0].cw<=362){
         const tgt=alive[0], crit=Math.random()<0.18;
         const dmg=Math.round(p.atk*(crit?2:1)*(0.9+Math.random()*0.2));
         tgt.hp-=dmg;tgt.hurt=0.18;p.cd=p.cdMax*(atkBuffT>0?1/atkBuffMul:1);p.anim=0;
@@ -541,7 +554,7 @@ function update(dt){
         if(e.roar>0){ e.roar-=dt; e.anim=Math.floor(e.t*6)%6; continue; }
         if(e.state==='move'){
           e.x-=e.spd*dt; e.anim=Math.floor(e.t*6)%6;
-          if(e.x <= WALL_X+WALL_SEG_N*WALL_SEG_W - e.cw*0.55){
+          if(e.x + e.cw >= WALL_X+WALL_SEG_N*WALL_SEG_W){ e.x = WALL_X+WALL_SEG_N*WALL_SEG_W - e.cw + 6;
             e.state='attack_wall'; e.t=0;
           }
         }else if(e.state==='attack_wall'){
@@ -638,10 +651,8 @@ function update(dt){
   if(wall.hp<=0 && !battleEnded){ battleEnded=true; endBattle(true); }
 
   // 城墙状态衰减
-  for(let i=0;i<3;i++) if(wall.hitFlash[i]>0) wall.hitFlash[i]-=dt;
   if(wall.shield>0) wall.shield-=dt;
   if(atkBuffT>0) atkBuffT-=dt;
-  if(shakeT>0) shakeT-=dt;
   if(wall.repairT>0){
     wall.repairT-=dt;
     if(wall.repairTarget!==undefined && wall.hp<wall.repairTarget){
@@ -1015,8 +1026,8 @@ function drawHUD(){
       const col = r>0.5?'#7D93AE':(r>0.25?'#EF7D57':'#B13E53');
       ctx.fillStyle=col; ctx.fillRect(bx,by,bw*r,6);
       // 分段刻度
-      for(let i=1;i<3;i++){ ctx.fillStyle='rgba(8,9,14,.9)';
-        ctx.fillRect(bx+bw*i/3,by,1,6); }
+      for(let i=1;i<2;i++){ ctx.fillStyle='rgba(8,9,14,.9)';
+        ctx.fillRect(bx+bw*i/2,by,1,6); }
       text('城墙 '+Math.ceil(r*100)+'%', bx, by-7, 8, '#94B0C2');
       if(wall.shield>0) text('庇护中', bx+bw, by-7, 8, '#73EFF7', 'right');
     }else{
@@ -1109,7 +1120,7 @@ function drawResult(){
   ctx.fillStyle='rgba(4,5,9,.86)';ctx.fillRect(0,0,LW,LH);
   const px=28,py=196,pw=LW-56,ph=336;
   roundRect(px,py,pw,ph,18,'rgba(18,20,32,.98)','#29366F',2);
-  const title = result.victory ? '据点已清' : (result.wiped?'队伍全灭':'撤离成功');
+  const title = result.victory ? '据点已清' : (result.wiped?'城墙被攻破':'撤离成功');
   const tcol  = result.victory ? '#FFCD75' : (result.wiped?'#EF7D57':'#94B0C2');
   text(title,LW/2,py+44,20,tcol,'center',true);
   text(result.victory ? ('爆燃巨像倒下 · 解锁环带二')
